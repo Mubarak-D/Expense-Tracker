@@ -52,7 +52,7 @@ class _PremiumLoaderState extends State<PremiumLoader>
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      EtmlColors.cyan.withValues(alpha: 0.34),
+                      EtmlColors.accent.withValues(alpha: 0.34),
                       EtmlColors.violet.withValues(alpha: 0.08),
                       Colors.transparent,
                     ],
@@ -119,7 +119,7 @@ class _GradientRingPainter extends CustomPainter {
       ..shader = const SweepGradient(
         colors: [
           Colors.transparent,
-          EtmlColors.cyan,
+          EtmlColors.accent,
           EtmlColors.blue,
           EtmlColors.violet,
           Colors.transparent,
@@ -131,7 +131,7 @@ class _GradientRingPainter extends CustomPainter {
       final orbitPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
-        ..color = Colors.white.withValues(alpha: 0.10);
+        ..color = EtmlColors.fill;
       canvas.drawCircle(size.center(Offset.zero), size.width / 2.7, orbitPaint);
     }
 

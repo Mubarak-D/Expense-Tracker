@@ -99,24 +99,28 @@ class _HeroSpendCard extends StatelessWidget {
     final change = stats.monthComparisonPercentage;
     // Spending more is the warning; icon and wording carry it without colour.
     final up = change > 0;
-    final color = up ? EtmlColors.warning : EtmlColors.cyan;
+    final color = up ? EtmlColors.onHeroWarning : EtmlColors.lime;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: glassDecoration(),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
+      decoration: BoxDecoration(
+        color: EtmlColors.hero,
+        borderRadius: BorderRadius.circular(28),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Spent this month',
-            style: text.labelLarge?.copyWith(color: EtmlColors.muted),
+            style: text.labelLarge?.copyWith(color: EtmlColors.onHeroMuted),
           ),
           const SizedBox(height: 8),
           FittedBox(
             child: Text(
               formatMoney(stats.monthlyTotal),
               style: text.displayMedium?.copyWith(
+                color: Colors.white,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -1,
                 fontFeatures: tabularFigures,
@@ -217,11 +221,13 @@ class _MetricCard extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: EtmlColors.cyan.withValues(alpha: 0.09),
+              color: EtmlColors.accent.withValues(alpha: 0.09),
               borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: EtmlColors.cyan.withValues(alpha: 0.2)),
+              border: Border.all(
+                color: EtmlColors.accent.withValues(alpha: 0.2),
+              ),
             ),
-            child: Icon(icon, color: EtmlColors.cyan, size: 21),
+            child: Icon(icon, color: EtmlColors.accent, size: 21),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -420,8 +426,8 @@ class _CategoryRow extends StatelessWidget {
                 child: LinearProgressIndicator(
                   minHeight: 8,
                   value: value,
-                  color: EtmlColors.cyan,
-                  backgroundColor: Colors.white.withValues(alpha: 0.06),
+                  color: EtmlColors.accent,
+                  backgroundColor: EtmlColors.fill,
                 ),
               ),
             ],
@@ -447,7 +453,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: EtmlColors.cyan, size: 20),
+        Icon(icon, color: EtmlColors.accent, size: 20),
         const SizedBox(width: 9),
         Expanded(
           child: Text(
@@ -506,9 +512,9 @@ class _SkeletonBox extends StatelessWidget {
       height: height,
       width: width,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: EtmlColors.fill,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        border: Border.all(color: EtmlColors.outline),
       ),
     );
   }
@@ -524,7 +530,11 @@ class _InsightsEmpty extends StatelessWidget {
       decoration: glassDecoration(),
       child: Column(
         children: [
-          const Icon(Icons.insights_rounded, color: EtmlColors.cyan, size: 44),
+          const Icon(
+            Icons.insights_rounded,
+            color: EtmlColors.accent,
+            size: 44,
+          ),
           const SizedBox(height: 14),
           Text(
             'No expenses yet',
@@ -594,19 +604,19 @@ class _SparklinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final axisPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
+      ..color = EtmlColors.outline
       ..strokeWidth = 1;
     final fillPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          EtmlColors.cyan.withValues(alpha: 0.18),
-          EtmlColors.cyan.withValues(alpha: 0.0),
+          EtmlColors.accent.withValues(alpha: 0.18),
+          EtmlColors.accent.withValues(alpha: 0.0),
         ],
       ).createShader(Offset.zero & size);
     final linePaint = Paint()
-      ..color = EtmlColors.cyan
+      ..color = EtmlColors.accent
       ..strokeWidth = 3
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round

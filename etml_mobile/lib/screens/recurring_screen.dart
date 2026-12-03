@@ -12,7 +12,8 @@ class RecurringScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => ref.read(recurringExpensesProvider.notifier).refresh(),
+          onRefresh: () =>
+              ref.read(recurringExpensesProvider.notifier).refresh(),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),

@@ -146,9 +146,9 @@ class _BudgetGoalReady extends StatelessWidget {
               icon: const Icon(Icons.tune_rounded, size: 18),
               label: const Text('Update Goal'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: EtmlColors.cyan,
+                foregroundColor: EtmlColors.accent,
                 side: BorderSide(
-                  color: EtmlColors.cyan.withValues(alpha: 0.35),
+                  color: EtmlColors.accent.withValues(alpha: 0.35),
                 ),
                 minimumSize: const Size.fromHeight(46),
                 shape: RoundedRectangleBorder(
@@ -182,15 +182,15 @@ class _BudgetGoalEmpty extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: EtmlColors.cyan.withValues(alpha: 0.10),
+                  color: EtmlColors.accent.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(15),
                   border: Border.all(
-                    color: EtmlColors.cyan.withValues(alpha: 0.22),
+                    color: EtmlColors.accent.withValues(alpha: 0.22),
                   ),
                 ),
                 child: const Icon(
                   Icons.flag_rounded,
-                  color: EtmlColors.cyan,
+                  color: EtmlColors.accent,
                   size: 21,
                 ),
               ),
@@ -234,8 +234,8 @@ class _BudgetGoalEmpty extends StatelessWidget {
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Set Goal'),
               style: FilledButton.styleFrom(
-                backgroundColor: EtmlColors.cyan.withValues(alpha: 0.13),
-                foregroundColor: EtmlColors.cyan,
+                backgroundColor: EtmlColors.accent.withValues(alpha: 0.13),
+                foregroundColor: EtmlColors.accent,
                 minimumSize: const Size.fromHeight(46),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
@@ -270,7 +270,7 @@ class _GoalProgressBar extends StatelessWidget {
             minHeight: 12,
             value: value,
             color: status.color,
-            backgroundColor: Colors.white.withValues(alpha: 0.06),
+            backgroundColor: EtmlColors.fill,
           ),
         );
       },
@@ -331,7 +331,7 @@ class _GoalAmount extends StatelessWidget {
   const _GoalAmount({
     required this.label,
     required this.value,
-    this.color = Colors.white,
+    this.color = EtmlColors.text,
   });
 
   final String label;
@@ -449,7 +449,7 @@ class _SkeletonLine extends StatelessWidget {
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: EtmlColors.fill,
           borderRadius: BorderRadius.circular(99),
         ),
       ),
@@ -549,7 +549,7 @@ class _GoalStatus {
     return const _GoalStatus(
       label: 'On Track',
       message: 'You are on track this month.',
-      color: EtmlColors.cyan,
+      color: EtmlColors.accent,
       icon: Icons.verified_rounded,
       achievementIcon: Icons.shield_rounded,
       achievementTitle: 'Budget Guardian',
@@ -587,9 +587,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
   late final TextEditingController _limit = TextEditingController(
     text: widget.goal?.monthlyLimit == null || widget.goal!.monthlyLimit == 0
         ? ''
-        : widget.goal!.monthlyLimit
-              .toStringAsFixed(2)
-              .replaceFirst('.00', ''),
+        : widget.goal!.monthlyLimit.toStringAsFixed(2).replaceFirst('.00', ''),
   );
   bool _saving = false;
 

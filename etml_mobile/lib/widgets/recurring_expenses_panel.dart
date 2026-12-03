@@ -23,7 +23,7 @@ class RecurringExpensesPanel extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.event_repeat_rounded, color: EtmlColors.cyan),
+              const Icon(Icons.event_repeat_rounded, color: EtmlColors.accent),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -100,7 +100,7 @@ class _RecurringExpenseRow extends ConsumerWidget {
                     Text(
                       formatMoney(item.amount),
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: Colors.white,
+                        color: EtmlColors.text,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -180,9 +180,9 @@ class _TinyChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.055),
+        color: EtmlColors.fill,
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: EtmlColors.outline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -244,7 +244,7 @@ class _SkeletonLine extends StatelessWidget {
       child: Container(
         height: 12,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: EtmlColors.fill,
           borderRadius: BorderRadius.circular(99),
         ),
       ),
@@ -339,7 +339,7 @@ class _RecurringExpenseSheetState
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: EtmlColors.cyan,
+              primary: EtmlColors.accent,
               surface: EtmlColors.surface,
             ),
           ),
