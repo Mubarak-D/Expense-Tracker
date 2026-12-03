@@ -119,5 +119,6 @@ const getCurrentGoalProgress = async ({ userId, month = getCurrentMonth() }) => 
 module.exports = {
   getCurrentGoalProgress,
   getCurrentMonth,
+  getStatus,
   upsertGoal,
 };

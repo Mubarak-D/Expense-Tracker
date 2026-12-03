@@ -11,6 +11,7 @@ import '../providers/expense_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/animated_button.dart';
 import '../widgets/category_badge.dart';
+import '../widgets/insight_helpers.dart';
 import '../widgets/premium_loader.dart';
 
 class AddExpenseScreen extends ConsumerStatefulWidget {
@@ -27,6 +28,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   final _formKey = GlobalKey<FormState>();
 
   Timer? _debounce;
+  String _lastText = '';
   PredictionResult? _prediction;
   String? _selectedCategory;
   bool _categoryConfirmed = false;
@@ -50,39 +52,45 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   void _onDescriptionChanged() {
-    _debounce?.cancel();
     final text = _description.text.trim();
-    if (text.length < 3) {
-      setState(() {
-        _prediction = null;
-        _selectedCategory = null;
-        _categoryConfirmed = false;
-        _predictionError = null;
-        _predicting = false;
-      });
-      return;
-    }
+    // The controller also notifies on cursor moves.
+    if (text == _lastText) return;
+    _lastText = text;
+    _debounce?.cancel();
+    final predictable = text.length >= 3 && text.length <= maxDescriptionLength;
     setState(() {
-      _predicting = true;
-      _categoryConfirmed = false;
+      // A prediction belongs to the old text; a manual pick stays.
+      _prediction = null;
+      if (!_categoryConfirmed) _selectedCategory = null;
       _predictionError = null;
+      _predicting = predictable;
     });
-    _debounce = Timer(const Duration(milliseconds: 500), () => _predict(text));
+    if (predictable) {
+      _debounce = Timer(
+        const Duration(milliseconds: 500),
+        () => _predict(text),
+      );
+    }
   }
 
   Future<void> _predict(String description) async {
+    bool isStale() => !mounted || description != _description.text.trim();
     try {
       final result = await ref
           .read(apiServiceProvider)
           .predictCategory(description);
-      if (!mounted || description != _description.text.trim()) return;
+      if (isStale()) return;
       setState(() {
-        _prediction = result;
-        _selectedCategory = result.category;
         _predicting = false;
+        if (!result.available) {
+          _predictionError = 'Prediction is unavailable right now.';
+          return;
+        }
+        _prediction = result;
+        if (!_categoryConfirmed) _selectedCategory = result.category;
       });
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (isStale()) return;
       setState(() {
         _predictionError = error.message;
         _predicting = false;
@@ -92,8 +100,12 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final category = _selectedCategory ?? _prediction?.category;
-    final lowConfidence = _prediction != null && _prediction!.confidence < 0.60;
+    final category = _selectedCategory;
+    // Confidence only describes the category the model actually suggested.
+    final confidence = category == _prediction?.category
+        ? _prediction?.confidence
+        : null;
+    final lowConfidence = confidence != null && confidence < 0.60;
 
     return Scaffold(
       body: Stack(
@@ -102,32 +114,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           SafeArea(
             bottom: false,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 20, 22, 116),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Add expense',
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Type a description and ETML classifies it as you pause.',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton.filledTonal(
-                      onPressed: () =>
-                          ref.read(authControllerProvider.notifier).logout(),
-                      icon: const Icon(Icons.logout_rounded),
-                    ),
-                  ],
+                Text(
+                  'Add expense',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Type a description and ETML classifies it as you pause.',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 26),
                 _GlassPanel(
@@ -158,13 +154,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             hintText: '42.50',
                             prefixIcon: Icon(Icons.attach_money_rounded),
                           ),
-                          validator: (value) {
-                            final parsed = double.tryParse(value ?? '');
-                            if (parsed == null || parsed <= 0) {
-                              return 'Enter a valid amount.';
-                            }
-                            return null;
-                          },
+                          validator: validateAmount,
                         ),
                         const SizedBox(height: 18),
                         Text(
@@ -181,41 +171,37 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             hintText: 'Uber ride home',
                             prefixIcon: Icon(Icons.notes_rounded),
                           ),
-                          validator: (value) {
-                            if (value == null || value.trim().length < 3) {
-                              return 'Description is too short.';
-                            }
-                            return null;
-                          },
+                          validator: validateDescription,
                         ),
                         const SizedBox(height: 22),
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 260),
-                          child: _predicting
+                          child: _predicting && category == null
                               ? const _PredictionLoading(
                                   key: ValueKey('loading'),
-                                )
-                              : _predictionError != null
-                              ? _InlineNotice(
-                                  key: const ValueKey('error'),
-                                  text: _predictionError!,
-                                  color: EtmlColors.warning,
                                 )
                               : category != null
                               ? _PredictionDecision(
                                   key: ValueKey(
-                                    '$category-${_prediction?.confidence}-$_categoryConfirmed',
+                                    '$category-$confidence-$_categoryConfirmed',
                                   ),
                                   category: category,
-                                  confidence: _prediction?.confidence,
+                                  confidence: confidence,
                                   lowConfidence: lowConfidence,
                                   confirmed: _categoryConfirmed,
                                   onChange: _showCategoryPicker,
+                                  onConfirm: () =>
+                                      setState(() => _categoryConfirmed = true),
                                 )
-                              : const _InlineNotice(
-                                  key: ValueKey('empty'),
-                                  text: 'Prediction badge appears here.',
-                                  color: EtmlColors.muted,
+                              : _ManualCategory(
+                                  key: ValueKey('manual-$_predictionError'),
+                                  text:
+                                      _predictionError ??
+                                      'Prediction badge appears here.',
+                                  color: _predictionError == null
+                                      ? EtmlColors.muted
+                                      : EtmlColors.warning,
+                                  onPick: _showCategoryPicker,
                                 ),
                         ),
                         const SizedBox(height: 28),
@@ -246,29 +232,20 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     }
     setState(() => _saving = true);
     try {
-      final selectedCategory = _selectedCategory ?? _prediction?.category;
-      final expense = await ref
+      await ref
           .read(transactionsProvider.notifier)
           .addExpense(
-            amount: double.parse(_amount.text),
+            amount: parseAmount(_amount.text)!,
             description: _description.text,
-            category: selectedCategory,
+            category: _selectedCategory,
           );
-      if (selectedCategory != null && selectedCategory != expense.category) {
-        await ref
-            .read(transactionsProvider.notifier)
-            .updateCategory(expense.id, selectedCategory);
-      }
+      if (!mounted) return;
+      _categoryConfirmed = false;
       _amount.clear();
       _description.clear();
-      setState(() {
-        _prediction = null;
-        _selectedCategory = null;
-        _categoryConfirmed = false;
-      });
       _showSnack('Expense saved.');
     } on ApiException catch (error) {
-      _showSnack(error.message);
+      if (mounted) _showSnack(error.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -366,6 +343,7 @@ class _PredictionDecision extends StatelessWidget {
     required this.lowConfidence,
     required this.confirmed,
     required this.onChange,
+    required this.onConfirm,
   });
 
   final String category;
@@ -373,9 +351,11 @@ class _PredictionDecision extends StatelessWidget {
   final bool lowConfidence;
   final bool confirmed;
   final VoidCallback onChange;
+  final VoidCallback onConfirm;
 
   @override
   Widget build(BuildContext context) {
+    final needsConfirm = lowConfidence && !confirmed;
     final accent = lowConfidence ? EtmlColors.warning : EtmlColors.cyan;
     final message = lowConfidence
         ? confirmed
@@ -419,9 +399,12 @@ class _PredictionDecision extends StatelessWidget {
                 ),
               ),
               TextButton.icon(
-                onPressed: onChange,
-                icon: const Icon(Icons.edit_rounded, size: 16),
-                label: Text(confirmed ? 'Change' : 'Confirm'),
+                onPressed: needsConfirm ? onConfirm : onChange,
+                icon: Icon(
+                  needsConfirm ? Icons.check_rounded : Icons.edit_rounded,
+                  size: 16,
+                ),
+                label: Text(needsConfirm ? 'Confirm' : 'Change'),
                 style: TextButton.styleFrom(
                   foregroundColor: accent,
                   visualDensity: VisualDensity.compact,
@@ -464,17 +447,33 @@ class _PredictionLoading extends StatelessWidget {
   }
 }
 
-class _InlineNotice extends StatelessWidget {
-  const _InlineNotice({super.key, required this.text, required this.color});
+class _ManualCategory extends StatelessWidget {
+  const _ManualCategory({
+    super.key,
+    required this.text,
+    required this.color,
+    required this.onPick,
+  });
 
   final String text;
   final Color color;
+  final VoidCallback onPick;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          text,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color),
+        ),
+        TextButton.icon(
+          onPressed: onPick,
+          icon: const Icon(Icons.category_rounded, size: 16),
+          label: const Text('Choose category'),
+        ),
+      ],
     );
   }
 }

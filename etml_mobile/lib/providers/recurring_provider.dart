@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/api_service.dart';
 import 'auth_provider.dart';
 import 'expense_provider.dart';
-import 'goal_provider.dart';
-import 'stats_provider.dart';
 
 final recurringExpensesProvider =
     AsyncNotifierProvider<RecurringExpensesController, List<RecurringExpense>>(
@@ -13,8 +11,11 @@ final recurringExpensesProvider =
 
 class RecurringExpensesController
     extends AsyncNotifier<List<RecurringExpense>> {
+  final _posting = <String>{};
+
   @override
   Future<List<RecurringExpense>> build() {
+    ref.watch(authTokenProvider);
     return ref.read(apiServiceProvider).getRecurringExpenses();
   }
 
@@ -36,22 +37,24 @@ class RecurringExpensesController
     state = AsyncData([recurringExpense, ...current]);
   }
 
-  Future<void> postNow(String id) async {
-    final result = await ref.read(apiServiceProvider).postRecurringExpense(id);
-    final current = state.value ?? const <RecurringExpense>[];
-    state = AsyncData([
-      for (final item in current)
-        if (item.id == id) result.recurringExpense else item,
-    ]);
-
-    final transactions =
-        ref.read(transactionsProvider).value ?? const <Expense>[];
-    ref.read(transactionsProvider.notifier).replace([
-      result.expense,
-      ...transactions,
-    ]);
-    ref.invalidate(expenseStatsProvider);
-    ref.invalidate(budgetGoalProvider);
+  /// Returns false when a post for this template is already in flight.
+  Future<bool> postNow(String id) async {
+    if (!_posting.add(id)) return false;
+    try {
+      final result = await ref
+          .read(apiServiceProvider)
+          .postRecurringExpense(id);
+      final current = state.value ?? const <RecurringExpense>[];
+      state = AsyncData([
+        for (final item in current)
+          if (item.id == id) result.recurringExpense else item,
+      ]);
+      ref.invalidate(transactionsProvider);
+      ref.invalidate(feedbackSummaryProvider);
+      return true;
+    } finally {
+      _posting.remove(id);
+    }
   }
 
   Future<void> delete(String id) async {

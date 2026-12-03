@@ -1,12 +1,14 @@
 require('dotenv').config();
 
 const app = require('./app');
+const assertEnv = require('./config/assertEnv');
 const connectDB = require('./config/db');
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
+    assertEnv();
     await connectDB();
 
     app.listen(PORT, () => {

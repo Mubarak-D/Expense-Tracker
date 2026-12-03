@@ -36,6 +36,12 @@ const recurringExpenseSchema = new mongoose.Schema(
       type: Date,
       required: [true, 'Next run date is required'],
     },
+    // Intended day of month, so Jan 31 -> Feb 28 -> Mar 31.
+    anchorDay: {
+      type: Number,
+      min: 1,
+      max: 31,
+    },
     active: {
       type: Boolean,
       default: true,

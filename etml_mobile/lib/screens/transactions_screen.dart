@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,10 +6,9 @@ import '../core/constants.dart';
 import '../core/theme.dart';
 import '../providers/expense_provider.dart';
 import '../services/api_service.dart';
-import '../widgets/category_badge.dart';
 import '../widgets/expense_card.dart';
-import '../widgets/feedback_panel.dart';
-import '../widgets/recurring_expenses_panel.dart';
+import '../widgets/expense_edit_sheet.dart';
+import '../widgets/insight_helpers.dart';
 
 class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({super.key});
@@ -31,69 +31,66 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final transactions = ref.watch(transactionsProvider);
+    final rows = <Widget>[
+      Text('Transactions', style: Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height: 16),
+      _LedgerFilters(
+        controller: _searchController,
+        query: _query,
+        category: _category,
+        onQueryChanged: (value) => setState(() => _query = value),
+        onCategoryChanged: (value) => setState(() => _category = value),
+      ),
+      const SizedBox(height: 16),
+      ...transactions.when(
+        data: _ledgerRows,
+        loading: () => const [_LedgerSkeleton()],
+        error: (error, _) => [_ErrorLedger(message: '$error')],
+      ),
+    ];
 
     return Scaffold(
       body: SafeArea(
-        bottom: false,
         child: RefreshIndicator(
           onRefresh: () => ref.read(transactionsProvider.notifier).refresh(),
-          color: EtmlColors.cyan,
-          backgroundColor: EtmlColors.surface,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 116),
-            children: [
-              Text(
-                'Transactions',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Recent spending with model confidence attached to each category.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 24),
-              const FeedbackPanel(),
-              const SizedBox(height: 18),
-              const RecurringExpensesPanel(),
-              const SizedBox(height: 18),
-              _LedgerFilters(
-                controller: _searchController,
-                query: _query,
-                category: _category,
-                onQueryChanged: (value) => setState(() => _query = value),
-                onCategoryChanged: (value) => setState(() => _category = value),
-              ),
-              const SizedBox(height: 18),
-              transactions.when(
-                data: (items) {
-                  final visibleItems = _filterExpenses(items);
-
-                  if (items.isEmpty) return const _EmptyLedger();
-                  if (visibleItems.isEmpty) return const _NoFilterMatches();
-
-                  return Column(
-                    children: [
-                      _TotalStrip(
-                        total: visibleItems.fold<double>(
-                          0,
-                          (sum, item) => sum + item.amount,
-                        ),
-                        count: visibleItems.length,
-                      ),
-                      const SizedBox(height: 18),
-                      for (var i = 0; i < visibleItems.length; i++)
-                        ExpenseCard(expense: visibleItems[i], index: i),
-                    ],
-                  );
-                },
-                loading: () => const _LedgerSkeleton(),
-                error: (error, _) => _ErrorLedger(message: '$error'),
-              ),
-            ],
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+            itemCount: rows.length,
+            itemBuilder: (context, index) => rows[index],
           ),
         ),
       ),
     );
+  }
+
+  /// Total, then expenses newest first under one heading per day.
+  List<Widget> _ledgerRows(List<Expense> items) {
+    if (items.isEmpty) return const [_EmptyLedger()];
+    final visible = _filterExpenses(items).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    if (visible.isEmpty) return const [_NoFilterMatches()];
+
+    final days = <String, List<Expense>>{};
+    for (final expense in visible) {
+      days.putIfAbsent(dayLabel(expense.date.toLocal()), () => []).add(expense);
+    }
+    double sum(List<Expense> list) =>
+        list.fold<double>(0, (total, item) => total + item.amount);
+
+    return [
+      _TotalSummary(total: sum(visible), count: visible.length),
+      for (final day in days.entries) ...[
+        _DayHeader(label: day.key, total: sum(day.value)),
+        for (final expense in day.value)
+          ExpenseCard(
+            key: ValueKey(expense.id),
+            expense: expense,
+            showDate: false,
+            onTap: () => showExpenseSheet(context, expense),
+          ),
+      ],
+    ];
   }
 
   List<Expense> _filterExpenses(List<Expense> items) {
@@ -132,97 +129,61 @@ class _LedgerFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.045),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: controller,
-            onChanged: onQueryChanged,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Search ledger',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: query.isEmpty
-                  ? null
-                  : IconButton(
-                      onPressed: () {
-                        controller.clear();
-                        onQueryChanged('');
-                      },
-                      icon: const Icon(Icons.close_rounded),
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: controller,
+          onChanged: onQueryChanged,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'Search ledger',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      controller.clear();
+                      onQueryChanged('');
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Flutter web ignores mouse drags on scrollables unless asked.
+        ScrollConfiguration(
+          behavior: ScrollConfiguration.of(
+            context,
+          ).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                FilterChip(
+                  label: const Text('All'),
+                  selected: category == null,
+                  onSelected: (_) => onCategoryChanged(null),
+                ),
+                for (final item in ApiConstants.categories)
+                  FilterChip(
+                    label: Text(item),
+                    selected: category == item,
+                    onSelected: (on) => onCategoryChanged(on ? item : null),
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _AllCategoryChip(
-                selected: category == null,
-                onTap: () => onCategoryChanged(null),
-              ),
-              for (final item in ApiConstants.categories)
-                CategoryBadge(
-                  category: item,
-                  compact: true,
-                  selected: category == item,
-                  onTap: () =>
-                      onCategoryChanged(category == item ? null : item),
-                ),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _AllCategoryChip extends StatelessWidget {
-  const _AllCategoryChip({required this.selected, required this.onTap});
-
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected
-              ? EtmlColors.cyan.withValues(alpha: 0.14)
-              : Colors.white.withValues(alpha: 0.055),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(
-            color: selected
-                ? EtmlColors.cyan.withValues(alpha: 0.38)
-                : Colors.white.withValues(alpha: 0.08),
-          ),
-        ),
-        child: Text(
-          'All',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: selected ? EtmlColors.cyan : EtmlColors.muted,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TotalStrip extends StatelessWidget {
-  const _TotalStrip({required this.total, required this.count});
+class _TotalSummary extends StatelessWidget {
+  const _TotalSummary({required this.total, required this.count});
 
   final double total;
   final int count;
@@ -230,29 +191,51 @@ class _TotalStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: EtmlColors.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: glassDecoration(),
       child: Row(
         children: [
-          const Icon(Icons.insights_rounded, color: Colors.white),
-          const SizedBox(width: 12),
           Expanded(
             child: Text(
               '$count visible ${count == 1 ? 'item' : 'items'}',
-              style: Theme.of(context).textTheme.labelLarge,
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
           Text(
-            '\$${total.toStringAsFixed(2)}',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
+            formatMoney(total),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontFeatures: tabularFigures,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.label, required this.total});
+
+  final String label;
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelLarge?.copyWith(
+      color: EtmlColors.muted,
+      fontFeatures: tabularFigures,
+    );
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: style)),
+            Text(formatMoney(total), style: style),
+          ],
+        ),
       ),
     );
   }

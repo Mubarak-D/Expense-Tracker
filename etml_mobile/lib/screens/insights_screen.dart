@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/stats_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/budget_goal_card.dart';
+import '../widgets/feedback_panel.dart';
 import '../widgets/insight_helpers.dart';
 
 class InsightsScreen extends ConsumerWidget {
@@ -21,21 +23,27 @@ class InsightsScreen extends ConsumerWidget {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: () async => ref.invalidate(expenseStatsProvider),
-          color: EtmlColors.cyan,
-          backgroundColor: EtmlColors.surface,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 116),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
             children: [
-              Text(
-                'Insights',
-                style: Theme.of(context).textTheme.headlineMedium,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Insights',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Sign out',
+                    onPressed: () =>
+                        ref.read(authControllerProvider.notifier).logout(),
+                    icon: const Icon(Icons.logout_rounded),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Spending overview with category and trend signals.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               stats.when(
                 data: (value) => value.isEmpty
                     ? const _InsightsEmpty()
@@ -61,33 +69,21 @@ class _InsightsContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 460),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, 16 * (1 - value)),
-            child: child,
-          ),
-        );
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _HeroSpendCard(stats: stats),
-          const SizedBox(height: 14),
-          const BudgetGoalCard(),
-          const SizedBox(height: 14),
-          _StatGrid(stats: stats),
-          const SizedBox(height: 18),
-          _TrendCard(days: stats.last30Days),
-          const SizedBox(height: 18),
-          _CategoryBreakdown(items: stats.categoryBreakdown),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _HeroSpendCard(stats: stats),
+        const SizedBox(height: 12),
+        const BudgetGoalCard(),
+        const SizedBox(height: 12),
+        _StatGrid(stats: stats),
+        const SizedBox(height: 12),
+        _TrendCard(days: stats.last30Days),
+        const SizedBox(height: 12),
+        _CategoryBreakdown(items: stats.categoryBreakdown),
+        const SizedBox(height: 12),
+        const FeedbackPanel(),
+      ],
     );
   }
 }
@@ -99,60 +95,52 @@ class _HeroSpendCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final comparison = stats.monthComparisonPercentage;
-    final isUp = comparison >= 0;
-    final comparisonText =
-        '${isUp ? '+' : ''}${comparison.toStringAsFixed(1)}% compared with last month';
+    final text = Theme.of(context).textTheme;
+    final change = stats.monthComparisonPercentage;
+    // Spending more is the warning; icon and wording carry it without colour.
+    final up = change > 0;
+    final color = up ? EtmlColors.warning : EtmlColors.cyan;
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: EtmlColors.primaryGradient,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33182762),
-            blurRadius: 28,
-            offset: Offset(0, 16),
-          ),
-        ],
-      ),
+      decoration: glassDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            'Spent this month',
+            style: text.labelLarge?.copyWith(color: EtmlColors.muted),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            child: Text(
+              formatMoney(stats.monthlyTotal),
+              style: text.displayMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+                fontFeatures: tabularFigures,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(Icons.analytics_rounded, color: Colors.white),
-              const SizedBox(width: 10),
-              Text(
-                'Monthly spending',
-                style: Theme.of(context).textTheme.labelLarge,
+              Icon(
+                up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                color: color,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${change.abs().toStringAsFixed(1)}% '
+                  '${up ? 'more' : 'less'} than all of last month '
+                  '(${formatMoney(stats.lastMonthTotal)})',
+                  style: text.bodyMedium?.copyWith(color: color),
+                ),
               ),
             ],
-          ),
-          const SizedBox(height: 18),
-          _AnimatedMoney(
-            value: stats.monthlyTotal,
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-            ),
-            child: Text(
-              comparisonText,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
           ),
         ],
       ),
@@ -272,6 +260,9 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
+double _peak(List<DailySpend> days) =>
+    days.fold<double>(0, (peak, day) => math.max(peak, day.total));
+
 class _TrendCard extends StatelessWidget {
   const _TrendCard({required this.days});
 
@@ -293,15 +284,41 @@ class _TrendCard extends StatelessWidget {
             detail: '$activeDays active spending days',
           ),
           const SizedBox(height: 18),
-          SizedBox(
-            height: 132,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _SparklinePainter(
-                values: days.map((item) => item.total).toList(growable: false),
+          Semantics(
+            label:
+                'Daily spending chart. Highest day ${formatMoney(_peak(days))}.',
+            child: SizedBox(
+              height: 132,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _SparklinePainter(
+                  values: days
+                      .map((item) => item.total)
+                      .toList(growable: false),
+                ),
               ),
             ),
           ),
+          if (days.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  dayLabel(days.first.date),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  'Peak ${formatMoney(_peak(days))}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  dayLabel(days.last.date),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -448,25 +465,6 @@ class _SectionHeader extends StatelessWidget {
           ).textTheme.labelMedium?.copyWith(color: EtmlColors.muted),
         ),
       ],
-    );
-  }
-}
-
-class _AnimatedMoney extends StatelessWidget {
-  const _AnimatedMoney({required this.value, required this.style});
-
-  final double value;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: value),
-      duration: const Duration(milliseconds: 760),
-      curve: Curves.easeOutCubic,
-      builder: (context, amount, _) {
-        return Text(formatMoney(amount), style: style);
-      },
     );
   }
 }

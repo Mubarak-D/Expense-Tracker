@@ -14,11 +14,9 @@ class EtmlColors {
   static const warning = Color(0xFFFFB86B);
   static const danger = Color(0xFFFF6B86);
 
-  static const primaryGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [blue, violet],
-  );
+  /// Dark ink on the cyan accent (about 11:1). White on it fails contrast.
+  static const onAccent = Color(0xFF05201D);
+  static const outline = Color(0xFF232D45);
 }
 
 class EtmlTheme {
@@ -31,10 +29,41 @@ class EtmlTheme {
     return base.copyWith(
       scaffoldBackgroundColor: EtmlColors.background,
       colorScheme: const ColorScheme.dark(
-        primary: EtmlColors.blue,
+        primary: EtmlColors.cyan,
+        onPrimary: EtmlColors.onAccent,
         secondary: EtmlColors.cyan,
+        onSecondary: EtmlColors.onAccent,
+        secondaryContainer: Color(0xFF17414A),
+        onSecondaryContainer: EtmlColors.text,
         surface: EtmlColors.surface,
+        onSurface: EtmlColors.text,
+        onSurfaceVariant: EtmlColors.muted,
+        outline: EtmlColors.outline,
         error: EtmlColors.danger,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: EtmlColors.cyan,
+        selectionColor: EtmlColors.cyan.withValues(alpha: 0.3),
+        selectionHandleColor: EtmlColors.cyan,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: EtmlColors.backgroundAlt,
+        indicatorColor: const Color(0xFF17414A),
+        elevation: 0,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => textTheme.labelMedium?.copyWith(
+            color: states.contains(WidgetState.selected)
+                ? EtmlColors.text
+                : EtmlColors.muted,
+          ),
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        backgroundColor: EtmlColors.surface,
+        selectedColor: const Color(0xFF17414A),
+        side: const BorderSide(color: EtmlColors.outline),
+        shape: const StadiumBorder(),
+        labelStyle: textTheme.labelLarge?.copyWith(color: EtmlColors.text),
       ),
       textTheme: textTheme.copyWith(
         displaySmall: textTheme.displaySmall?.copyWith(
@@ -71,7 +100,7 @@ class EtmlTheme {
         ),
         border: _fieldBorder(Colors.white.withValues(alpha: 0.08)),
         enabledBorder: _fieldBorder(Colors.white.withValues(alpha: 0.08)),
-        focusedBorder: _fieldBorder(EtmlColors.blue.withValues(alpha: 0.85)),
+        focusedBorder: _fieldBorder(EtmlColors.cyan),
         errorBorder: _fieldBorder(EtmlColors.danger),
         focusedErrorBorder: _fieldBorder(EtmlColors.danger),
       ),
@@ -92,7 +121,7 @@ class EtmlTheme {
 
   static OutlineInputBorder _fieldBorder(Color color) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: color),
     );
   }

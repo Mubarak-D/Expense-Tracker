@@ -1,5 +1,5 @@
 const errorMiddleware = (err, req, res, next) => {
-  let statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || err.status || 500;
   let message = err.message || 'Server error';
 
   if (err.name === 'ValidationError') {
@@ -25,10 +25,15 @@ const errorMiddleware = (err, req, res, next) => {
     message = 'Invalid JSON request body';
   }
 
+  if (statusCode >= 500) {
+    console.error(err);
+    message = 'Server error';
+  }
+
   res.status(statusCode).json({
     success: false,
     message,
-    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };
 

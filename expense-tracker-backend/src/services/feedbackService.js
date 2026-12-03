@@ -10,6 +10,14 @@ const applyMlFeedback = (expense, prediction) => {
 const applyCategoryFeedback = (expense, category) => {
   expense.category = category;
 
+  // Confidence 0 means the ML service gave no prediction: a user choice, not a correction.
+  if (!(expense.predictionConfidence > 0)) {
+    expense.corrected = false;
+    expense.correctionSource = 'manual';
+    expense.correctedAt = null;
+    return;
+  }
+
   if (category === expense.predictedCategory) {
     expense.corrected = false;
     expense.correctionSource = 'ml';
@@ -20,6 +28,37 @@ const applyCategoryFeedback = (expense, category) => {
   expense.corrected = true;
   expense.correctionSource = 'manual';
   expense.correctedAt = new Date();
+};
+
+// Description changed: refresh the prediction without losing the user's own category.
+const applyDescriptionChange = (expense, prediction, category) => {
+  expense.predictedCategory = prediction.category;
+  expense.predictionConfidence = prediction.confidence;
+
+  if (!prediction.available) {
+    // The old prediction belonged to the old description.
+    expense.corrected = false;
+    expense.correctedAt = null;
+    if (category !== undefined) applyCategoryFeedback(expense, category);
+    return;
+  }
+
+  if (category !== undefined) {
+    applyCategoryFeedback(expense, category);
+  } else if (expense.corrected) {
+    applyCategoryFeedback(expense, expense.category);
+  } else if (expense.correctionSource !== 'manual') {
+    applyMlFeedback(expense, prediction);
+  }
+};
+
+// Recurring posts are automatic: the template category wins and is never training feedback.
+const applyTemplateCategory = (expense, prediction, category) => {
+  applyMlFeedback(expense, prediction);
+  expense.category = category;
+  if (!prediction.available || category !== prediction.category) {
+    expense.correctionSource = 'manual';
+  }
 };
 
 const roundRatio = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -108,6 +147,8 @@ const getFeedbackSummary = async (Expense, userId) => {
 module.exports = {
   applyMlFeedback,
   applyCategoryFeedback,
+  applyDescriptionChange,
+  applyTemplateCategory,
   getFeedbackExport,
   getFeedbackSummary,
 };

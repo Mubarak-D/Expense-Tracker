@@ -38,10 +38,19 @@ final authControllerProvider = AsyncNotifierProvider<AuthController, AuthState>(
   AuthController.new,
 );
 
+/// Data providers watch this so nothing cached survives a logout or a switch
+/// of account.
+final authTokenProvider = Provider<String?>(
+  (ref) =>
+      ref.watch(authControllerProvider.select((auth) => auth.value?.token)),
+);
+
 class AuthController extends AsyncNotifier<AuthState> {
   @override
   Future<AuthState> build() async {
-    final token = await ref.read(apiServiceProvider).readToken();
+    final api = ref.read(apiServiceProvider);
+    api.onUnauthorized = () => state = const AsyncData(AuthState());
+    final token = await api.readToken();
     return AuthState(token: token);
   }
 
@@ -63,11 +72,9 @@ class AuthController extends AsyncNotifier<AuthState> {
     final current = state.value ?? const AuthState();
     state = AsyncData(current.copyWith(isSubmitting: true));
     try {
-      final result = await ref.read(apiServiceProvider).register(
-            name: name,
-            email: email,
-            password: password,
-          );
+      final result = await ref
+          .read(apiServiceProvider)
+          .register(name: name, email: email, password: password);
       state = AsyncData(
         AuthState(user: result.user, token: result.token, landingIndex: 1),
       );
