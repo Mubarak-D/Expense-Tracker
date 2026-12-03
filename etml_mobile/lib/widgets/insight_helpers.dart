@@ -5,8 +5,10 @@ import '../core/theme.dart';
 BoxDecoration glassDecoration() {
   return BoxDecoration(
     color: EtmlColors.surface,
-    borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: EtmlColors.outline),
+    borderRadius: BorderRadius.circular(24),
+    boxShadow: const [
+      BoxShadow(color: Color(0x1410291F), blurRadius: 24, offset: Offset(0, 8)),
+    ],
   );
 }
 
@@ -38,9 +40,11 @@ String formatMoney(double value) {
 /// "Today", "Yesterday" or "Thu 3 Dec" (year added when it differs).
 String dayLabel(DateTime date, {DateTime? now}) {
   final today = now ?? DateTime.now();
-  final days = DateTime.utc(today.year, today.month, today.day)
-      .difference(DateTime.utc(date.year, date.month, date.day))
-      .inDays;
+  final days = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(date.year, date.month, date.day)).inDays;
   if (days == 0) return 'Today';
   if (days == 1) return 'Yesterday';
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

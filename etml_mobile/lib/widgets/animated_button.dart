@@ -44,7 +44,7 @@ class _AnimatedButtonState extends State<AnimatedButton> {
           child: Container(
             height: 58,
             decoration: BoxDecoration(
-              color: EtmlColors.cyan,
+              color: EtmlColors.accent,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Material(

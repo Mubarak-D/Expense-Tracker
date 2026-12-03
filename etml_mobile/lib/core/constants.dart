@@ -7,8 +7,7 @@ class ApiConstants {
   /// host machine through 10.0.2.2; everything else uses localhost.
   static String get apiBaseUrl {
     if (_apiOverride.isNotEmpty) return _apiOverride;
-    final android =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return 'http://${android ? '10.0.2.2' : 'localhost'}:5000';
   }
 

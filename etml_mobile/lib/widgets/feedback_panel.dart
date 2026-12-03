@@ -73,7 +73,8 @@ class _FeedbackPanelState extends ConsumerState<FeedbackPanel> {
           exporting: _exporting,
           onExport: _exportFeedback,
         ),
-        loading: () => const _FeedbackLoading(key: ValueKey('feedback-loading')),
+        loading: () =>
+            const _FeedbackLoading(key: ValueKey('feedback-loading')),
         error: (error, _) => _FeedbackError(
           key: const ValueKey('feedback-error'),
           message: '$error',
@@ -104,12 +105,12 @@ class _FeedbackCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.052),
+        color: EtmlColors.fill,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+        border: Border.all(color: EtmlColors.outline),
         boxShadow: [
           BoxShadow(
-            color: EtmlColors.cyan.withValues(alpha: 0.035),
+            color: EtmlColors.accent.withValues(alpha: 0.035),
             blurRadius: 24,
             offset: const Offset(0, 12),
           ),
@@ -124,15 +125,15 @@ class _FeedbackCard extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: EtmlColors.cyan.withValues(alpha: 0.10),
+                  color: EtmlColors.accent.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(13),
                   border: Border.all(
-                    color: EtmlColors.cyan.withValues(alpha: 0.22),
+                    color: EtmlColors.accent.withValues(alpha: 0.22),
                   ),
                 ),
                 child: const Icon(
                   Icons.model_training_rounded,
-                  color: EtmlColors.cyan,
+                  color: EtmlColors.accent,
                   size: 20,
                 ),
               ),
@@ -212,9 +213,9 @@ class _FeedbackCard extends StatelessWidget {
                 exporting ? 'Preparing export' : 'Export Feedback Data',
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: EtmlColors.cyan.withValues(alpha: 0.13),
-                foregroundColor: EtmlColors.cyan,
-                disabledBackgroundColor: Colors.white.withValues(alpha: 0.05),
+                backgroundColor: EtmlColors.accent.withValues(alpha: 0.13),
+                foregroundColor: EtmlColors.accent,
+                disabledBackgroundColor: EtmlColors.fill,
                 disabledForegroundColor: EtmlColors.muted,
                 minimumSize: const Size.fromHeight(46),
                 shape: RoundedRectangleBorder(
@@ -241,9 +242,9 @@ class _FeedbackMetric extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 128),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.045),
+        color: EtmlColors.fill,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.075)),
+        border: Border.all(color: EtmlColors.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,7 +252,7 @@ class _FeedbackMetric extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Colors.white,
+              color: EtmlColors.text,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -277,9 +278,9 @@ class _FeedbackLoading extends StatelessWidget {
       height: 156,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.045),
+        color: EtmlColors.fill,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        border: Border.all(color: EtmlColors.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +289,7 @@ class _FeedbackLoading extends StatelessWidget {
             width: 132,
             height: 14,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.09),
+              color: EtmlColors.fill,
               borderRadius: BorderRadius.circular(99),
             ),
           ),
@@ -301,7 +302,7 @@ class _FeedbackLoading extends StatelessWidget {
                 child: Container(
                   height: 10,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.07),
+                    color: EtmlColors.fill,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),

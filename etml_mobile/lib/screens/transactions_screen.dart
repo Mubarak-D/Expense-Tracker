@@ -252,7 +252,7 @@ class _LedgerSkeleton extends StatelessWidget {
           height: 84,
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.055),
+            color: EtmlColors.fill,
             borderRadius: BorderRadius.circular(18),
           ),
           child: Align(
@@ -263,7 +263,7 @@ class _LedgerSkeleton extends StatelessWidget {
                 height: 12,
                 margin: const EdgeInsets.only(left: 18),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: EtmlColors.fill,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -283,15 +283,15 @@ class _EmptyLedger extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.055),
+        color: EtmlColors.fill,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: EtmlColors.outline),
       ),
       child: Column(
         children: [
           const Icon(
             Icons.receipt_long_rounded,
-            color: EtmlColors.cyan,
+            color: EtmlColors.accent,
             size: 42,
           ),
           const SizedBox(height: 14),
@@ -319,15 +319,15 @@ class _NoFilterMatches extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.055),
+        color: EtmlColors.fill,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: EtmlColors.outline),
       ),
       child: Column(
         children: [
           const Icon(
             Icons.filter_alt_off_rounded,
-            color: EtmlColors.cyan,
+            color: EtmlColors.accent,
             size: 42,
           ),
           const SizedBox(height: 14),

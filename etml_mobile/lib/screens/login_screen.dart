@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -54,138 +52,125 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     );
                   },
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: EtmlColors.surface.withValues(alpha: 0.68),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.10),
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x88020A1C),
-                              blurRadius: 44,
-                              offset: Offset(0, 24),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: EtmlColors.surface,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: EtmlColors.outline),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x2210291F),
+                          blurRadius: 44,
+                          offset: Offset(0, 24),
+                        ),
+                      ],
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: EtmlColors.lime,
+                              borderRadius: BorderRadius.circular(16),
                             ),
-                          ],
-                        ),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 52,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: EtmlColors.cyan,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(
-                                  Icons.auto_graph_rounded,
-                                  color: EtmlColors.onAccent,
-                                ),
-                              ),
-                              const SizedBox(height: 26),
-                              Text(
-                                'ETML',
-                                style: Theme.of(context).textTheme.displaySmall,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Predictive expense tracking for sharper daily money decisions.',
-                                style: Theme.of(context).textTheme.bodyLarge
-                                    ?.copyWith(
-                                      color: EtmlColors.muted,
-                                      height: 1.35,
-                                    ),
-                              ),
-                              const SizedBox(height: 28),
-                              _FieldShell(
-                                label: 'Email',
-                                child: TextFormField(
-                                  controller: _email,
-                                  keyboardType: TextInputType.emailAddress,
-                                  textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    hintText: 'you@example.com',
-                                    prefixIcon: Icon(
-                                      Icons.alternate_email_rounded,
-                                    ),
-                                  ),
-                                  validator: (value) {
-                                    if (value == null || !value.contains('@')) {
-                                      return 'Enter a valid email.';
-                                    }
-                                    return null;
-                                  },
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              _FieldShell(
-                                label: 'Password',
-                                child: TextFormField(
-                                  controller: _password,
-                                  obscureText: true,
-                                  textInputAction: TextInputAction.done,
-                                  onFieldSubmitted: (_) => _submit(),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Your password',
-                                    prefixIcon: Icon(Icons.lock_rounded),
-                                  ),
-                                  validator: (value) {
-                                    if (value == null || value.length < 6) {
-                                      return 'Password must be at least 6 characters.';
-                                    }
-                                    return null;
-                                  },
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                              AnimatedButton(
-                                label: 'Sign in',
-                                icon: Icons.arrow_forward_rounded,
-                                loading: isSubmitting,
-                                onPressed: _submit,
-                              ),
-                              const SizedBox(height: 18),
-                              Center(
-                                child: TextButton(
-                                  onPressed: isSubmitting
-                                      ? null
-                                      : () {
-                                          Navigator.of(context).push(
-                                            PageRouteBuilder<void>(
-                                              pageBuilder:
-                                                  (_, animation, __) =>
-                                                      FadeTransition(
-                                                        opacity: animation,
-                                                        child:
-                                                            const RegisterScreen(),
-                                                      ),
-                                              transitionDuration:
-                                                  const Duration(
-                                                    milliseconds: 260,
-                                                  ),
-                                            ),
-                                          );
-                                        },
-                                  child: Text(
-                                    'Create an account',
-                                    style: Theme.of(context).textTheme.labelLarge
-                                        ?.copyWith(color: EtmlColors.cyan),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            child: const Icon(
+                              Icons.auto_graph_rounded,
+                              color: EtmlColors.hero,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 26),
+                          Text(
+                            'ETML',
+                            style: Theme.of(context).textTheme.displaySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Predictive expense tracking for sharper daily money decisions.',
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(
+                                  color: EtmlColors.muted,
+                                  height: 1.35,
+                                ),
+                          ),
+                          const SizedBox(height: 28),
+                          _FieldShell(
+                            label: 'Email',
+                            child: TextFormField(
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                hintText: 'you@example.com',
+                                prefixIcon: Icon(Icons.alternate_email_rounded),
+                              ),
+                              validator: (value) {
+                                if (value == null || !value.contains('@')) {
+                                  return 'Enter a valid email.';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _FieldShell(
+                            label: 'Password',
+                            child: TextFormField(
+                              controller: _password,
+                              obscureText: true,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: const InputDecoration(
+                                hintText: 'Your password',
+                                prefixIcon: Icon(Icons.lock_rounded),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.length < 6) {
+                                  return 'Password must be at least 6 characters.';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          AnimatedButton(
+                            label: 'Sign in',
+                            icon: Icons.arrow_forward_rounded,
+                            loading: isSubmitting,
+                            onPressed: _submit,
+                          ),
+                          const SizedBox(height: 18),
+                          Center(
+                            child: TextButton(
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () {
+                                      Navigator.of(context).push(
+                                        PageRouteBuilder<void>(
+                                          pageBuilder: (_, animation, __) =>
+                                              FadeTransition(
+                                                opacity: animation,
+                                                child: const RegisterScreen(),
+                                              ),
+                                          transitionDuration: const Duration(
+                                            milliseconds: 260,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                              child: Text(
+                                'Create an account',
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(color: EtmlColors.accent),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -244,23 +229,13 @@ class _AmbientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(-0.8, -0.8),
-          radius: 1.2,
-          colors: [Color(0xFF172C5C), EtmlColors.background],
-        ),
-      ),
-      child: Align(
-        alignment: Alignment.bottomRight,
-        child: Container(
-          width: 260,
-          height: 260,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: EtmlColors.violet.withValues(alpha: 0.12),
-          ),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Container(
+        height: 320,
+        decoration: const BoxDecoration(
+          color: EtmlColors.hero,
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(48)),
         ),
       ),
     );

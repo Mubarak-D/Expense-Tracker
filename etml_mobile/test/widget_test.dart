@@ -33,7 +33,7 @@ void main() {
         overrides: [
           authControllerProvider.overrideWith(_LoggedOutAuthController.new),
         ],
-        child: MaterialApp(theme: EtmlTheme.dark, home: const LoginScreen()),
+        child: MaterialApp(theme: EtmlTheme.light, home: const LoginScreen()),
       ),
     );
     await tester.pump(const Duration(milliseconds: 800));
@@ -58,7 +58,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: EtmlTheme.dark,
+        theme: EtmlTheme.light,
         home: Scaffold(body: ExpenseCard(expense: expense)),
       ),
     );
@@ -82,7 +82,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: EtmlTheme.dark,
+        theme: EtmlTheme.light,
         home: Scaffold(body: ExpenseCard(expense: expense)),
       ),
     );
@@ -148,7 +148,7 @@ void main() {
       ProviderScope(
         overrides: [apiServiceProvider.overrideWithValue(api)],
         child: MaterialApp(
-          theme: EtmlTheme.dark,
+          theme: EtmlTheme.light,
           home: const AddExpenseScreen(),
         ),
       ),
@@ -188,7 +188,7 @@ void main() {
         ProviderScope(
           overrides: [apiServiceProvider.overrideWithValue(api)],
           child: MaterialApp(
-            theme: EtmlTheme.dark,
+            theme: EtmlTheme.light,
             home: const AddExpenseScreen(),
           ),
         ),
@@ -206,7 +206,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Category confirmed'), findsOneWidget);
       } else {
-        expect(find.text('Tap to change category'), findsOneWidget);
+        expect(find.text('Suggested for you'), findsOneWidget);
         expect(find.text('Confirm'), findsNothing);
       }
 
@@ -229,7 +229,7 @@ void main() {
       ProviderScope(
         overrides: [apiServiceProvider.overrideWithValue(api)],
         child: MaterialApp(
-          theme: EtmlTheme.dark,
+          theme: EtmlTheme.light,
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
@@ -271,7 +271,10 @@ void main() {
         overrides: [
           expenseStatsProvider.overrideWith((ref) async => emptyStats),
         ],
-        child: MaterialApp(theme: EtmlTheme.dark, home: const InsightsScreen()),
+        child: MaterialApp(
+          theme: EtmlTheme.light,
+          home: const InsightsScreen(),
+        ),
       ),
     );
     await tester.pump();
@@ -299,7 +302,7 @@ void main() {
           budgetGoalProvider.overrideWith(() => _BudgetGoalStub(goal)),
         ],
         child: MaterialApp(
-          theme: EtmlTheme.dark,
+          theme: EtmlTheme.light,
           home: const Scaffold(body: BudgetGoalCard()),
         ),
       ),
@@ -339,7 +342,7 @@ void main() {
           budgetGoalProvider.overrideWith(() => _BudgetGoalStub(goal)),
         ],
         child: MaterialApp(
-          theme: EtmlTheme.dark,
+          theme: EtmlTheme.light,
           home: const Scaffold(body: BudgetGoalCard()),
         ),
       ),
@@ -372,7 +375,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: EtmlTheme.dark,
+          theme: EtmlTheme.light,
           home: const Scaffold(body: RecurringExpensesPanel()),
         ),
       ),
@@ -433,7 +436,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: EtmlTheme.dark,
+          theme: EtmlTheme.light,
           home: const TransactionsScreen(),
         ),
       ),
@@ -466,6 +469,29 @@ void main() {
     expect(dayLabel(DateTime(2025, 11, 30), now: now), 'Sun 30 Nov 2025');
   });
 
+  for (final (name, screen) in <(String, Widget)>[
+    ('login', const LoginScreen()),
+    ('add', const AddExpenseScreen()),
+  ]) {
+    testWidgets('$name screen meets contrast guidelines', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final semantics = tester.ensureSemantics();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiServiceProvider.overrideWithValue(_FakeApi('alice'))],
+          child: MaterialApp(theme: EtmlTheme.light, home: screen),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
+    });
+  }
+
   testWidgets('ledger meets contrast and tap-target guidelines', (
     tester,
   ) async {
@@ -479,7 +505,7 @@ void main() {
       ProviderScope(
         overrides: [apiServiceProvider.overrideWithValue(api)],
         child: MaterialApp(
-          theme: EtmlTheme.dark,
+          theme: EtmlTheme.light,
           home: const TransactionsScreen(),
         ),
       ),

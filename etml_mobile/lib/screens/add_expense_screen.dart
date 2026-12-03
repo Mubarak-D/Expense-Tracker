@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -110,7 +108,6 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          const _ExpenseBackdrop(),
           SafeArea(
             bottom: false,
             child: ListView(
@@ -317,20 +314,14 @@ class _GlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: EtmlColors.surface.withValues(alpha: 0.70),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-          ),
-          child: child,
-        ),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: EtmlColors.surface,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: EtmlColors.outline),
       ),
+      child: child,
     );
   }
 }
@@ -356,12 +347,12 @@ class _PredictionDecision extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final needsConfirm = lowConfidence && !confirmed;
-    final accent = lowConfidence ? EtmlColors.warning : EtmlColors.cyan;
+    final accent = lowConfidence ? EtmlColors.warning : EtmlColors.accent;
     final message = lowConfidence
         ? confirmed
               ? 'Category confirmed'
               : 'Low confidence - please confirm'
-        : 'Tap to change category';
+        : 'Suggested for you';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -438,7 +429,7 @@ class _PredictionLoading extends StatelessWidget {
               'Reading signal',
               style: Theme.of(
                 context,
-              ).textTheme.bodyMedium?.copyWith(color: EtmlColors.cyan),
+              ).textTheme.bodyMedium?.copyWith(color: EtmlColors.accent),
             ),
           ],
         ),
@@ -474,23 +465,6 @@ class _ManualCategory extends StatelessWidget {
           label: const Text('Choose category'),
         ),
       ],
-    );
-  }
-}
-
-class _ExpenseBackdrop extends StatelessWidget {
-  const _ExpenseBackdrop();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF101B35), EtmlColors.background],
-        ),
-      ),
     );
   }
 }

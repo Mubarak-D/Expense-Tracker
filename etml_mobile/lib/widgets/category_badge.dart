@@ -10,6 +10,7 @@ class CategoryBadge extends StatelessWidget {
     this.onTap,
     this.compact = false,
     this.selected = false,
+    this.showIcon = true,
   });
 
   final String category;
@@ -17,12 +18,13 @@ class CategoryBadge extends StatelessWidget {
   final VoidCallback? onTap;
   final bool compact;
   final bool selected;
+  final bool showIcon;
 
   bool get _lowConfidence => confidence != null && confidence! < 0.60;
 
   @override
   Widget build(BuildContext context) {
-    final color = _lowConfidence ? EtmlColors.warning : _colorFor(category);
+    final color = _lowConfidence ? EtmlColors.warning : colorFor(category);
     final percent = confidence == null ? null : (confidence! * 100).round();
 
     return InkWell(
@@ -38,7 +40,7 @@ class CategoryBadge extends StatelessWidget {
           vertical: onTap != null ? 12 : (compact ? 5 : 10),
         ),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: color.withValues(alpha: 0.09),
           borderRadius: BorderRadius.circular(99),
           border: Border.all(
             color: color.withValues(alpha: selected ? 0.72 : 0.34),
@@ -51,8 +53,10 @@ class CategoryBadge extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_iconFor(category), size: compact ? 15 : 17, color: color),
-              SizedBox(width: compact ? 6 : 8),
+              if (showIcon) ...[
+                Icon(iconFor(category), size: compact ? 15 : 17, color: color),
+                SizedBox(width: compact ? 6 : 8),
+              ],
               Text(
                 percent == null ? category : '$category ($percent%)',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -77,20 +81,20 @@ class CategoryBadge extends StatelessWidget {
     );
   }
 
-  Color _colorFor(String value) {
+  static Color colorFor(String value) {
     return switch (value) {
-      'Food' => const Color(0xFF74D99F),
+      'Food' => const Color(0xFF1B7A43),
       'Transport' => EtmlColors.blue,
-      'Bills' => const Color(0xFFFFD166),
+      'Bills' => const Color(0xFF855600),
       'Shopping' => EtmlColors.violet,
-      'Health' => const Color(0xFFFF8BA7),
-      'Entertainment' => const Color(0xFF64D2FF),
-      'Education' => EtmlColors.cyan,
-      _ => const Color(0xFFC5CBD8),
+      'Health' => const Color(0xFFB02A5B),
+      'Entertainment' => const Color(0xFF0A6788),
+      'Education' => EtmlColors.accent,
+      _ => const Color(0xFF4F5864),
     };
   }
 
-  IconData _iconFor(String value) {
+  static IconData iconFor(String value) {
     return switch (value) {
       'Food' => Icons.restaurant_rounded,
       'Transport' => Icons.directions_car_rounded,

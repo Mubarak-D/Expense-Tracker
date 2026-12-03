@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'core/theme.dart';
 import 'providers/auth_provider.dart';
@@ -10,7 +11,15 @@ import 'screens/recurring_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'widgets/premium_loader.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Load the font before first layout, or chips keep fallback-font widths.
+  try {
+    EtmlTheme.light; // requests the font
+    await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 3));
+  } catch (_) {
+    // Offline or slow: start with the fallback font.
+  }
   runApp(const ProviderScope(child: EtmlApp()));
 }
 
@@ -34,7 +43,7 @@ class EtmlApp extends ConsumerWidget {
       navigatorKey: _navigatorKey,
       title: 'ETML',
       debugShowCheckedModeBanner: false,
-      theme: EtmlTheme.dark,
+      theme: EtmlTheme.light,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 520),
         switchInCurve: Curves.easeOutCubic,
