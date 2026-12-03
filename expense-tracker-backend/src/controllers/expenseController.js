@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { Expense } = require('../models/Expense');
 const {
   applyCategoryFeedback,
+  applyDescriptionChange,
   applyMlFeedback,
   getFeedbackExport,
   getFeedbackSummary,
@@ -44,7 +45,7 @@ const getExpenses = asyncHandler(async (req, res) => {
 });
 
 const createExpense = asyncHandler(async (req, res) => {
-  const { amount, description, date } = req.body;
+  const { amount, description, category, date } = req.body;
   const prediction = await predictCategory(description);
 
   const expense = new Expense({
@@ -55,6 +56,9 @@ const createExpense = asyncHandler(async (req, res) => {
   });
 
   applyMlFeedback(expense, prediction);
+  if (category !== undefined) {
+    applyCategoryFeedback(expense, category);
+  }
 
   await expense.save();
 
@@ -96,14 +100,8 @@ const updateExpense = asyncHandler(async (req, res) => {
     expense.description = description;
   }
 
-  if (descriptionChanged && category === undefined) {
-    const prediction = await predictCategory(description);
-    applyMlFeedback(expense, prediction);
-  } else if (descriptionChanged && category !== undefined) {
-    const prediction = await predictCategory(description);
-    expense.predictedCategory = prediction.category;
-    expense.predictionConfidence = prediction.confidence;
-    applyCategoryFeedback(expense, category);
+  if (descriptionChanged) {
+    applyDescriptionChange(expense, await predictCategory(description), category);
   } else if (category !== undefined) {
     applyCategoryFeedback(expense, category);
   }
@@ -146,6 +144,19 @@ const deleteExpense = asyncHandler(async (req, res) => {
   });
 });
 
+const predictExpenseCategory = asyncHandler(async (req, res) => {
+  const { category, confidence, allProbabilities, available } = await predictCategory(
+    req.body.description
+  );
+
+  res.status(200).json({
+    category,
+    confidence,
+    all_probabilities: allProbabilities,
+    available,
+  });
+});
+
 const getExpenseStats = asyncHandler(async (req, res) => {
   const stats = await getDashboardStats(req.user._id);
 
@@ -172,4 +183,5 @@ module.exports = {
   getExpenseStats,
   exportExpenseFeedback,
   getExpenseFeedbackSummary,
+  predictExpenseCategory,
 };

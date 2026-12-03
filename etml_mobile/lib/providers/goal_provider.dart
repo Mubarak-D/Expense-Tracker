@@ -12,6 +12,7 @@ final budgetGoalProvider =
 class BudgetGoalController extends AsyncNotifier<BudgetGoalProgress> {
   @override
   Future<BudgetGoalProgress> build() {
+    ref.watch(authTokenProvider);
     ref.watch(transactionsProvider);
     return ref.read(apiServiceProvider).getCurrentGoal();
   }

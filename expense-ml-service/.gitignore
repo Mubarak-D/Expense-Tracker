@@ -3,3 +3,6 @@ __pycache__/
 **/__pycache__/
 *.pyc
 models/*.joblib
+results.tsv
+.pytest_cache/
+models/*.tmp

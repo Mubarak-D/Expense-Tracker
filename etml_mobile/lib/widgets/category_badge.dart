@@ -25,14 +25,17 @@ class CategoryBadge extends StatelessWidget {
     final color = _lowConfidence ? EtmlColors.warning : _colorFor(category);
     final percent = confidence == null ? null : (confidence! * 100).round();
 
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
+      canRequestFocus: onTap != null,
+      borderRadius: BorderRadius.circular(99),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 10 : 14,
-          vertical: compact ? 7 : 10,
+          // Tappable badges need a finger-sized target.
+          vertical: onTap != null ? 12 : (compact ? 5 : 10),
         ),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
@@ -41,13 +44,6 @@ class CategoryBadge extends StatelessWidget {
             color: color.withValues(alpha: selected ? 0.72 : 0.34),
             width: selected ? 1.4 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: 0.10),
-              blurRadius: 18,
-              offset: const Offset(0, 10),
-            ),
-          ],
         ),
         child: AnimatedSize(
           duration: const Duration(milliseconds: 240),
@@ -64,7 +60,7 @@ class CategoryBadge extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              if (onTap != null) ...[
+              if (selected || (onTap != null && confidence != null)) ...[
                 const SizedBox(width: 6),
                 Icon(
                   selected

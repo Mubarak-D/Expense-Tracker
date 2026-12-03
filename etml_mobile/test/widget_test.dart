@@ -11,6 +11,12 @@ import 'package:etml_mobile/services/api_service.dart';
 import 'package:etml_mobile/widgets/budget_goal_card.dart';
 import 'package:etml_mobile/widgets/expense_card.dart';
 import 'package:etml_mobile/widgets/recurring_expenses_panel.dart';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:etml_mobile/screens/add_expense_screen.dart';
+import 'package:etml_mobile/widgets/expense_edit_sheet.dart';
+import 'package:etml_mobile/widgets/insight_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,12 +59,197 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: EtmlTheme.dark,
-        home: Scaffold(body: ExpenseCard(expense: expense, index: 0)),
+        home: Scaffold(body: ExpenseCard(expense: expense)),
       ),
     );
 
     expect(find.text('Corrected'), findsOneWidget);
     expect(find.text('Food (42%)'), findsOneWidget);
+    expect(find.text('2026-05-02'), findsOneWidget);
+  });
+
+  testWidgets('a hand-picked category shows no percentage', (tester) async {
+    final expense = Expense(
+      id: 'expense-3',
+      amount: 7.25,
+      description: 'Corner bakery',
+      category: 'Food',
+      predictedCategory: 'Other',
+      predictionConfidence: 0,
+      corrected: false,
+      date: DateTime.utc(2026, 5, 2),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: EtmlTheme.dark,
+        home: Scaffold(body: ExpenseCard(expense: expense)),
+      ),
+    );
+
+    expect(find.text('Food'), findsOneWidget);
+  });
+
+  test('amounts accept a decimal comma and never misread thousands', () {
+    expect(parseAmount('12,50'), 12.5);
+    expect(parseAmount(' 7 '), 7);
+    for (final bad in ['1,000', '0', '-3', '1.234', 'abc', '', null]) {
+      expect(parseAmount(bad), isNull, reason: '$bad');
+    }
+    expect(validateDescription('x' * 201), isNotNull);
+  });
+
+  test('switching account drops the previous user\'s expenses', () async {
+    final api = _FakeApi('alice');
+    final container = ProviderContainer(
+      overrides: [apiServiceProvider.overrideWithValue(api)],
+    );
+    addTearDown(container.dispose);
+    await container.read(authControllerProvider.future);
+    container.listen(transactionsProvider, (_, _) {});
+
+    var items = await container.read(transactionsProvider.future);
+    expect(items.single.description, 'alice lunch');
+
+    await container.read(authControllerProvider.notifier).logout();
+    await container
+        .read(authControllerProvider.notifier)
+        .login('bob@x.io', 'pw');
+    items = await container.read(transactionsProvider.future);
+    expect(items.single.description, 'bob lunch');
+  });
+
+  test('a 401 signs out, except on the auth endpoints', () async {
+    final api = _RejectingApi();
+    var signedOut = 0;
+    api.onUnauthorized = () => signedOut++;
+
+    await expectLater(
+      api.login(email: 'a@b.io', password: 'nope'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(api.token, 'stale');
+    expect(signedOut, 0);
+
+    await expectLater(api.getExpenses(), throwsA(isA<ApiException>()));
+    expect(api.token, isNull);
+    expect(signedOut, 1);
+  });
+
+  testWidgets('category can be picked when prediction is unavailable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _FakeApi('alice');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiServiceProvider.overrideWithValue(api)],
+        child: MaterialApp(
+          theme: EtmlTheme.dark,
+          home: const AddExpenseScreen(),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextFormField).at(0), '9,75');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Mystery thing');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Prediction is unavailable right now.'), findsOneWidget);
+
+    await tester.tap(find.text('Choose category'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Health'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Save expense'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(api.created, [(9.75, 'Health')]);
+  });
+
+  for (final (confidence, badge) in [
+    (0.9, 'Food (90%)'),
+    (0.45, 'Food (45%)'),
+  ]) {
+    testWidgets('prediction at $confidence is shown on the add screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(900, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _FakeApi('alice')..confidence = confidence;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiServiceProvider.overrideWithValue(api)],
+          child: MaterialApp(
+            theme: EtmlTheme.dark,
+            home: const AddExpenseScreen(),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextFormField).at(0), '5');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Lunch');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(badge), findsOneWidget);
+
+      if (confidence < 0.6) {
+        expect(find.text('Low confidence - please confirm'), findsOneWidget);
+        await tester.tap(find.text('Confirm'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Category confirmed'), findsOneWidget);
+      } else {
+        expect(find.text('Tap to change category'), findsOneWidget);
+        expect(find.text('Confirm'), findsNothing);
+      }
+
+      await tester.tap(find.text('Save expense'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(api.created, [(5.0, 'Food')]);
+    });
+  }
+
+  testWidgets('tapping delete asks for confirmation before deleting', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _FakeApi('alice');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiServiceProvider.overrideWithValue(api)],
+        child: MaterialApp(
+          theme: EtmlTheme.dark,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showExpenseSheet(context, api.lunch),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(api.deleted, isEmpty);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(api.deleted, ['alice']);
   });
 
   testWidgets('insights screen shows an empty state without expenses', (
@@ -259,6 +450,48 @@ void main() {
     expect(find.text('Train pass'), findsNothing);
     expect(find.text('1 visible item'), findsOneWidget);
   });
+
+  test('money keeps cents only when there are any', () {
+    expect(formatMoney(43780), r'$43,780');
+    expect(formatMoney(93652.5), r'$93,652.50');
+    expect(formatMoney(-200), r'-$200');
+    expect(formatMoney(-0.001), r'$0');
+  });
+
+  test('ledger day headings', () {
+    final now = DateTime(2026, 12, 3, 1);
+    expect(dayLabel(DateTime(2026, 12, 3, 23), now: now), 'Today');
+    expect(dayLabel(DateTime(2026, 12, 2), now: now), 'Yesterday');
+    expect(dayLabel(DateTime(2026, 11, 30), now: now), 'Mon 30 Nov');
+    expect(dayLabel(DateTime(2025, 11, 30), now: now), 'Sun 30 Nov 2025');
+  });
+
+  testWidgets('ledger meets contrast and tap-target guidelines', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    final api = _FakeApi('alice');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiServiceProvider.overrideWithValue(api)],
+        child: MaterialApp(
+          theme: EtmlTheme.dark,
+          home: const TransactionsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('alice lunch'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
+  });
 }
 
 class _BudgetGoalStub extends BudgetGoalController {
@@ -286,4 +519,96 @@ class _TransactionsStub extends TransactionsController {
 
   @override
   Future<List<Expense>> build() async => items;
+}
+
+class _FakeApi extends ApiService {
+  _FakeApi(this.token);
+
+  String? token;
+  double? confidence; // null: prediction service down
+  final created = <(double, String?)>[];
+  final deleted = <String>[];
+
+  Expense get lunch => Expense(
+    id: token ?? '',
+    amount: 10,
+    description: '$token lunch',
+    category: 'Food',
+    predictedCategory: 'Food',
+    predictionConfidence: 0.9,
+    corrected: false,
+    date: DateTime.utc(2026, 5, 2),
+  );
+
+  @override
+  Future<String?> readToken() async => token;
+
+  @override
+  Future<void> clearToken() async => token = null;
+
+  @override
+  Future<AuthResult> login({
+    required String email,
+    required String password,
+  }) async {
+    token = email.split('@').first;
+    return AuthResult(
+      user: AppUser(id: token!, name: token!, email: email),
+      token: token!,
+    );
+  }
+
+  @override
+  Future<List<Expense>> getExpenses() async => [lunch];
+
+  @override
+  Future<PredictionResult> predictCategory(String description) async =>
+      PredictionResult.fromJson(
+        confidence == null
+            ? {'category': 'Other', 'available': false}
+            : {'category': 'Food', 'confidence': confidence, 'available': true},
+      );
+
+  @override
+  Future<Expense> createExpense({
+    required double amount,
+    required String description,
+    String? category,
+  }) async {
+    created.add((amount, category));
+    return lunch;
+  }
+
+  @override
+  Future<void> deleteExpense(String id) async => deleted.add(id);
+}
+
+class _RejectingApi extends ApiService {
+  _RejectingApi() : super(adapter: _Always401());
+
+  String? token = 'stale';
+
+  @override
+  Future<String?> readToken() async => token;
+
+  @override
+  Future<void> clearToken() async => token = null;
+}
+
+class _Always401 implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    '{"message":"nope"}',
+    401,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
 }

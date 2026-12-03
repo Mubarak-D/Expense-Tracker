@@ -1,8 +1,10 @@
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, StringConstraints
 
 
 class PredictionRequest(BaseModel):
-    description: str
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 
 
 class PredictionResponse(BaseModel):

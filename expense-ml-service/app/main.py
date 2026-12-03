@@ -1,3 +1,6 @@
+import logging
+import os
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -11,14 +14,12 @@ app = FastAPI(
     description="Predicts an expense category from a text description.",
 )
 
+cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5500,http://127.0.0.1:5500")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5500",
-        "http://127.0.0.1:5500",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=[origin.strip() for origin in cors_origins.split(",") if origin.strip()],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -31,19 +32,26 @@ def root():
     }
 
 
+@app.get("/health")
+def health():
+    if load_model() is None:
+        raise HTTPException(status_code=503, detail="Model is not available.")
+    return {"status": "ok"}
+
+
 @app.post("/predict", response_model=PredictionResponse)
 def predict_expense_category(request: PredictionRequest):
-    description = request.description.strip()
+    description = request.description
 
     if not description:
         raise HTTPException(status_code=400, detail="Description cannot be empty.")
 
     model = load_model()
     if model is None:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Model file not found at {MODEL_PATH}. Run python train_model.py first.",
+        logging.getLogger("uvicorn.error").error(
+            "Model file not found at %s. Run python train_model.py first.", MODEL_PATH
         )
+        raise HTTPException(status_code=503, detail="Model is not available.")
 
     labels = model.classes_
     probabilities = model.predict_proba([description])[0]

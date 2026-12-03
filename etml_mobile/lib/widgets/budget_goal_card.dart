@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
@@ -588,7 +587,9 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
   late final TextEditingController _limit = TextEditingController(
     text: widget.goal?.monthlyLimit == null || widget.goal!.monthlyLimit == 0
         ? ''
-        : widget.goal!.monthlyLimit.round().toString(),
+        : widget.goal!.monthlyLimit
+              .toStringAsFixed(2)
+              .replaceFirst('.00', ''),
   );
   bool _saving = false;
 
@@ -607,7 +608,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
           .read(budgetGoalProvider.notifier)
           .saveGoal(
             month: widget.goal?.month ?? widget.month,
-            monthlyLimit: double.parse(_limit.text),
+            monthlyLimit: parseAmount(_limit.text)!,
           );
       if (!mounted) return;
       Navigator.pop(context);
@@ -655,6 +656,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       onPressed: _saving ? null : () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -678,23 +680,12 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
                     decimal: true,
                   ),
                   textInputAction: TextInputAction.done,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d*\.?\d{0,2}'),
-                    ),
-                  ],
                   onFieldSubmitted: (_) => _save(),
                   decoration: const InputDecoration(
                     hintText: '50000',
                     prefixIcon: Icon(Icons.attach_money_rounded),
                   ),
-                  validator: (value) {
-                    final parsed = double.tryParse(value ?? '');
-                    if (parsed == null || parsed <= 0) {
-                      return 'Enter a monthly limit greater than 0.';
-                    }
-                    return null;
-                  },
+                  validator: validateAmount,
                 ),
                 const SizedBox(height: 20),
                 Row(

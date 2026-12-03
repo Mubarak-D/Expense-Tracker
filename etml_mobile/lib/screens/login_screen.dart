@@ -84,12 +84,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 width: 52,
                                 height: 52,
                                 decoration: BoxDecoration(
-                                  gradient: EtmlColors.primaryGradient,
-                                  borderRadius: BorderRadius.circular(17),
+                                  color: EtmlColors.cyan,
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: const Icon(
                                   Icons.auto_graph_rounded,
-                                  color: Colors.white,
+                                  color: EtmlColors.onAccent,
                                 ),
                               ),
                               const SizedBox(height: 26),

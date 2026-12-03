@@ -3,73 +3,92 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/api_service.dart';
 import 'category_badge.dart';
+import 'insight_helpers.dart';
 
 class ExpenseCard extends StatelessWidget {
-  const ExpenseCard({super.key, required this.expense, required this.index});
+  const ExpenseCard({
+    super.key,
+    required this.expense,
+    this.onTap,
+    this.showDate = true,
+  });
 
   final Expense expense;
-  final int index;
+  final VoidCallback? onTap;
+  final bool showDate;
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 360 + index * 55),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, 18 * (1 - value)),
-            child: child,
-          ),
-        );
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.055),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+    final text = Theme.of(context).textTheme;
+    // A percentage is only worth reading when the model was unsure.
+    // Zero means no prediction ran (category picked by hand).
+    final unsure =
+        expense.predictionConfidence > 0 && expense.predictionConfidence < 0.60;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: EtmlColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: EtmlColors.outline),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    expense.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: EtmlColors.text,
-                      fontWeight: FontWeight.w700,
-                    ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        expense.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          CategoryBadge(
+                            category: expense.category,
+                            confidence: unsure
+                                ? expense.predictionConfidence
+                                : null,
+                            compact: true,
+                          ),
+                          if (expense.corrected) const _CorrectedChip(),
+                          if (showDate)
+                            Text(
+                              formatDate(expense.date.toLocal()),
+                              style: text.bodySmall?.copyWith(
+                                color: EtmlColors.muted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  CategoryBadge(
-                    category: expense.category,
-                    confidence: expense.predictionConfidence,
-                    compact: true,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  formatMoney(expense.amount),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: tabularFigures,
                   ),
-                  if (expense.corrected) ...[
-                    const SizedBox(height: 8),
-                    const _CorrectedChip(),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Text(
-              '\$${expense.amount.toStringAsFixed(2)}',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

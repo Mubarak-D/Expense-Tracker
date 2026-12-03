@@ -38,11 +38,13 @@ class PredictionResult {
     required this.category,
     required this.confidence,
     required this.allProbabilities,
+    this.available = true,
   });
 
   final String category;
   final double confidence;
   final Map<String, double> allProbabilities;
+  final bool available;
 
   factory PredictionResult.fromJson(Map<String, dynamic> json) {
     final raw = json['all_probabilities'];
@@ -52,6 +54,7 @@ class PredictionResult {
       allProbabilities: raw is Map
           ? raw.map((key, value) => MapEntry('$key', (value as num).toDouble()))
           : const {},
+      available: json['available'] != false,
     );
   }
 }
@@ -76,19 +79,6 @@ class Expense {
   final double predictionConfidence;
   final bool corrected;
   final DateTime date;
-
-  Expense copyWith({String? category, bool? corrected}) {
-    return Expense(
-      id: id,
-      amount: amount,
-      description: description,
-      category: category ?? this.category,
-      predictedCategory: predictedCategory,
-      predictionConfidence: predictionConfidence,
-      corrected: corrected ?? this.corrected,
-      date: date,
-    );
-  }
 
   factory Expense.fromJson(Map<String, dynamic> json) {
     return Expense(
@@ -433,10 +423,10 @@ class RecurringPostResult {
 }
 
 class ApiService {
-  ApiService({FlutterSecureStorage? storage})
+  ApiService({FlutterSecureStorage? storage, HttpClientAdapter? adapter})
     : _storage = storage ?? const FlutterSecureStorage(),
-      _api = Dio(BaseOptions(baseUrl: ApiConstants.apiBaseUrl)),
-      _ml = Dio() {
+      _api = Dio(BaseOptions(baseUrl: ApiConstants.apiBaseUrl)) {
+    if (adapter != null) _api.httpClientAdapter = adapter;
     _api.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -446,6 +436,12 @@ class ApiService {
           }
           handler.next(options);
         },
+        onError: (error, handler) async {
+          if (error.response?.statusCode == 401) {
+            await _expireSession(error.requestOptions);
+          }
+          handler.next(error);
+        },
       ),
     );
   }
@@ -454,7 +450,20 @@ class ApiService {
 
   final FlutterSecureStorage _storage;
   final Dio _api;
-  final Dio _ml;
+
+  /// Called after the stored token was rejected by the API and removed.
+  void Function()? onUnauthorized;
+
+  Future<void> _expireSession(RequestOptions request) async {
+    if (request.path.startsWith('/api/auth/')) return;
+    final token = await readToken();
+    // A late 401 for an older token must not sign out a newer session.
+    if (token == null || request.headers['Authorization'] != 'Bearer $token') {
+      return;
+    }
+    await clearToken();
+    onUnauthorized?.call();
+  }
 
   Future<String?> readToken() => _storage.read(key: _tokenKey);
 
@@ -522,8 +531,8 @@ class ApiService {
 
   Future<PredictionResult> predictCategory(String description) async {
     try {
-      final response = await _ml.post<Map<String, dynamic>>(
-        ApiConstants.mlPredictUrl,
+      final response = await _api.post<Map<String, dynamic>>(
+        '/api/expenses/predict',
         data: {'description': description.trim()},
       );
       return PredictionResult.fromJson(response.data ?? {});
@@ -577,14 +586,20 @@ class ApiService {
     }
   }
 
-  Future<Expense> updateExpenseCategory({
+  Future<Expense> updateExpense({
     required String id,
-    required String category,
+    double? amount,
+    String? description,
+    String? category,
   }) async {
     try {
       final response = await _api.put<Map<String, dynamic>>(
         '/api/expenses/$id',
-        data: {'category': category},
+        data: {
+          if (amount != null) 'amount': amount,
+          if (description != null) 'description': description.trim(),
+          if (category != null) 'category': category,
+        },
       );
       final expense = response.data?['expense'];
       if (expense is! Map<String, dynamic>) {
@@ -593,7 +608,17 @@ class ApiService {
       return Expense.fromJson(expense);
     } on DioException catch (error) {
       throw ApiException(
-        _messageFromDio(error, fallback: 'Could not update category.'),
+        _messageFromDio(error, fallback: 'Could not update expense.'),
+      );
+    }
+  }
+
+  Future<void> deleteExpense(String id) async {
+    try {
+      await _api.delete<Map<String, dynamic>>('/api/expenses/$id');
+    } on DioException catch (error) {
+      throw ApiException(
+        _messageFromDio(error, fallback: 'Could not delete expense.'),
       );
     }
   }
@@ -703,7 +728,13 @@ class ApiService {
           'amount': amount,
           'description': description.trim(),
           'category': category,
-          'nextRunDate': nextRunDate.toUtc().toIso8601String(),
+          // A calendar day, pinned to noon UTC so no time zone shifts it.
+          'nextRunDate': DateTime.utc(
+            nextRunDate.year,
+            nextRunDate.month,
+            nextRunDate.day,
+            12,
+          ).toIso8601String(),
         },
       );
       final recurringExpense = response.data?['recurringExpense'];

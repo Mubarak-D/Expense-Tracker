@@ -9,7 +9,9 @@ const errorMiddleware = require('./middleware/errorMiddleware');
 
 const app = express();
 
-app.use(cors());
+app.disable('x-powered-by');
+const corsOrigins = process.env.CORS_ORIGIN?.split(',').map((origin) => origin.trim());
+app.use(cors(corsOrigins ? { origin: corsOrigins } : {}));
 app.use(express.json());
 
 app.get('/health', (req, res) => {

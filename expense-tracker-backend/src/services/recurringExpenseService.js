@@ -1,17 +1,16 @@
 const { Expense } = require('../models/Expense');
 const { RecurringExpense } = require('../models/RecurringExpense');
-const { applyMlFeedback } = require('./feedbackService');
+const { applyTemplateCategory } = require('./feedbackService');
 const { predictCategory } = require('./mlService');
 
-const addMonths = (date, months = 1) => {
+const addMonths = (date, months = 1, anchorDay = new Date(date).getUTCDate()) => {
   const next = new Date(date);
-  const originalDay = next.getUTCDate();
   next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + months);
   const lastDay = new Date(
     Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)
   ).getUTCDate();
-  next.setUTCDate(Math.min(originalDay, lastDay));
+  next.setUTCDate(Math.min(anchorDay, lastDay));
   return next;
 };
 
@@ -36,12 +35,17 @@ const createRecurringExpense = async ({
     description,
     category,
     nextRunDate,
+    anchorDay: new Date(nextRunDate).getUTCDate(),
   });
 
   return template.save();
 };
 
 const updateRecurringExpense = async ({ userId, id, updates }) => {
+  if (updates.nextRunDate) {
+    updates.anchorDay = new Date(updates.nextRunDate).getUTCDate();
+  }
+
   return RecurringExpense.findOneAndUpdate(
     { _id: id, userId },
     { $set: updates },
@@ -53,6 +57,8 @@ const deleteRecurringExpense = (userId, id) => {
   return RecurringExpense.findOneAndDelete({ _id: id, userId });
 };
 
+const conflict = (message) => Object.assign(new Error(message), { statusCode: 409 });
+
 const postRecurringExpense = async ({ userId, id, date = new Date() }) => {
   const template = await RecurringExpense.findOne({ _id: id, userId });
 
@@ -60,34 +66,49 @@ const postRecurringExpense = async ({ userId, id, date = new Date() }) => {
     return null;
   }
 
-  const prediction = await predictCategory(template.description);
-  const expense = new Expense({
-    userId,
-    amount: template.amount,
-    description: template.description,
-    category: template.category,
-    predictedCategory: prediction.category,
-    predictionConfidence: prediction.confidence,
-    corrected: template.category !== prediction.category,
-    correctionSource: template.category !== prediction.category ? 'manual' : 'ml',
-    correctedAt: template.category !== prediction.category ? new Date() : null,
-    date,
-  });
-
-  if (template.category === prediction.category) {
-    applyMlFeedback(expense, prediction);
+  if (!template.active) {
+    throw conflict('Recurring expense is inactive');
   }
 
-  await expense.save();
+  const prediction = await predictCategory(template.description);
+  const anchorDay = template.anchorDay || template.nextRunDate.getUTCDate();
+  const nextRunDate = addMonths(template.nextRunDate, 1, anchorDay);
 
-  template.lastPostedAt = date;
-  template.nextRunDate = addMonths(template.nextRunDate);
-  await template.save();
+  // Claim this period atomically: only one concurrent request can move nextRunDate on.
+  const claimed = await RecurringExpense.findOneAndUpdate(
+    { _id: id, userId, active: true, nextRunDate: template.nextRunDate },
+    { $set: { nextRunDate, anchorDay, lastPostedAt: date } },
+    { new: true }
+  );
 
-  return { expense, recurringExpense: template };
+  if (!claimed) {
+    throw conflict('Recurring expense was already posted');
+  }
+
+  const expense = new Expense({
+    userId,
+    amount: claimed.amount,
+    description: claimed.description,
+    date,
+  });
+  applyTemplateCategory(expense, prediction, claimed.category);
+
+  try {
+    await expense.save();
+  } catch (error) {
+    // Release the claim so the period can be posted again.
+    await RecurringExpense.updateOne(
+      { _id: id, userId, nextRunDate },
+      { $set: { nextRunDate: template.nextRunDate, lastPostedAt: template.lastPostedAt } }
+    );
+    throw error;
+  }
+
+  return { expense, recurringExpense: claimed };
 };
 
 module.exports = {
+  addMonths,
   createRecurringExpense,
   deleteRecurringExpense,
   listRecurringExpenses,

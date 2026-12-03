@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
-import 'premium_loader.dart';
 
 class AnimatedButton extends StatefulWidget {
   const AnimatedButton({
@@ -31,15 +30,10 @@ class _AnimatedButtonState extends State<AnimatedButton> {
     final active =
         widget.enabled && !widget.loading && widget.onPressed != null;
 
-    return GestureDetector(
-      onTapDown: active ? (_) => setState(() => _pressed = true) : null,
-      onTapCancel: () => setState(() => _pressed = false),
-      onTapUp: active
-          ? (_) async {
-              setState(() => _pressed = false);
-              await widget.onPressed?.call();
-            }
-          : null,
+    return Semantics(
+      button: true,
+      enabled: active,
+      label: widget.loading ? '${widget.label}, in progress' : null,
       child: AnimatedScale(
         scale: _pressed ? 0.975 : 1,
         duration: const Duration(milliseconds: 120),
@@ -50,39 +44,49 @@ class _AnimatedButtonState extends State<AnimatedButton> {
           child: Container(
             height: 58,
             decoration: BoxDecoration(
-              gradient: EtmlColors.primaryGradient,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x3375A7FF),
-                  blurRadius: 22,
-                  offset: Offset(0, 12),
-                ),
-              ],
+              color: EtmlColors.cyan,
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: widget.loading
-                    ? const PremiumLoader(
-                        key: ValueKey('loader'),
-                        size: 30,
-                        strokeWidth: 2.6,
-                      )
-                    : Row(
-                        key: const ValueKey('label'),
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (widget.icon != null) ...[
-                            Icon(widget.icon, color: Colors.white, size: 21),
-                            const SizedBox(width: 9),
-                          ],
-                          Text(
-                            widget.label,
-                            style: Theme.of(context).textTheme.labelLarge,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                focusColor: Colors.black26,
+                onTap: active ? () => widget.onPressed?.call() : null,
+                onHighlightChanged: (value) => setState(() => _pressed = value),
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: widget.loading
+                        ? const SizedBox.square(
+                            key: ValueKey('loader'),
+                            dimension: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.6,
+                              color: EtmlColors.onAccent,
+                            ),
+                          )
+                        : Row(
+                            key: const ValueKey('label'),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (widget.icon != null) ...[
+                                Icon(
+                                  widget.icon,
+                                  color: EtmlColors.onAccent,
+                                  size: 21,
+                                ),
+                                const SizedBox(width: 9),
+                              ],
+                              Text(
+                                widget.label,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(color: EtmlColors.onAccent),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                  ),
+                ),
               ),
             ),
           ),

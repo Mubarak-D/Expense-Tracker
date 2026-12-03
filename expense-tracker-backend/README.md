@@ -9,7 +9,18 @@ future model retraining.
 ```bash
 npm install
 cp .env.example .env
+# set JWT_SECRET in .env (the server will not start with the placeholder):
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 npm run dev
+```
+
+## Tests
+
+```bash
+npm test
+
+# also run the database integration test (use a throwaway database; it is dropped)
+MONGO_URI_TEST=mongodb://localhost:27017/etml_test npm test
 ```
 
 Seed a complete demo account for local demos and screenshots:
@@ -29,11 +40,18 @@ Example `.env`:
 
 ```text
 MONGO_URI=mongodb://localhost:27017/etml
-JWT_SECRET=replace_me
+JWT_SECRET=<your random secret>
 JWT_EXPIRES_IN=7d
 ML_SERVICE_URL=http://127.0.0.1:8000
 PORT=5000
+# optional
+CORS_ORIGIN=http://localhost:8080
+AUTH_RATE_LIMIT=20
 ```
+
+Stack traces appear in error responses only when `NODE_ENV=development`. Auth
+routes are rate limited per IP (in memory, per process); behind a reverse proxy
+configure Express `trust proxy` so clients are not counted as one IP.
 
 ## Endpoints
 
@@ -49,6 +67,7 @@ Expenses:
 ```http
 GET    /api/expenses
 POST   /api/expenses
+POST   /api/expenses/predict
 PUT    /api/expenses/:id
 DELETE /api/expenses/:id
 ```
@@ -66,6 +85,15 @@ All expense, stats, and feedback endpoints require:
 ```http
 Authorization: Bearer <token>
 ```
+
+Amounts must be greater than 0 and descriptions at most 200 characters.
+
+`POST /api/expenses/predict` takes `{ "description": "..." }` and returns
+`{ category, confidence, all_probabilities, available }`. If the ML service is
+down it returns `Other`, `0`, `{}` and `available: false`.
+
+`POST /api/recurring-expenses/:id/post` returns 409 for inactive templates and
+for concurrent duplicate posts.
 
 ## ML Feedback Rules
 
@@ -92,3 +120,6 @@ When the user manually changes the category:
 The backend preserves the original `predictedCategory` and
 `predictionConfidence` so corrections can be exported for future offline
 retraining.
+
+No correction is recorded when the ML service gave no prediction, or for
+automatic recurring posts. Editing a description keeps a user-chosen category.

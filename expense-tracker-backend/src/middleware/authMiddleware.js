@@ -13,30 +13,33 @@ const protect = asyncHandler(async (req, res, next) => {
     });
   }
 
+  // A server or database fault must surface as 500, not 401, or clients log the user out.
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+
+  let decoded;
+
   try {
-    if (!process.env.JWT_SECRET) {
-      throw new Error('JWT_SECRET is not configured');
-    }
-
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id);
-
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Not authorized, user not found',
-      });
-    }
-
-    req.user = user;
-    return next();
+    decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
   } catch (error) {
     return res.status(401).json({
       success: false,
       message: 'Not authorized, token invalid',
     });
   }
+
+  const user = await User.findById(decoded.id);
+
+  if (!user) {
+    return res.status(401).json({
+      success: false,
+      message: 'Not authorized, user not found',
+    });
+  }
+
+  req.user = user;
+  return next();
 });
 
 module.exports = {

@@ -6,6 +6,7 @@ const fallbackPrediction = {
   category: 'Other',
   confidence: 0,
   allProbabilities: {},
+  available: false,
 };
 
 const predictCategory = async (description) => {
@@ -31,6 +32,7 @@ const predictCategory = async (description) => {
       category,
       confidence: Number.isFinite(confidence) ? Math.min(Math.max(confidence, 0), 1) : 0,
       allProbabilities: response.data?.all_probabilities || {},
+      available: true,
     };
   } catch (error) {
     return fallbackPrediction;

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
@@ -50,6 +49,7 @@ class RecurringExpensesPanel extends ConsumerWidget {
                     children: [
                       for (var index = 0; index < items.length; index++)
                         _RecurringExpenseRow(
+                          key: ValueKey(items[index].id),
                           item: items[index],
                           isLast: index == items.length - 1,
                         ),
@@ -65,7 +65,11 @@ class RecurringExpensesPanel extends ConsumerWidget {
 }
 
 class _RecurringExpenseRow extends ConsumerWidget {
-  const _RecurringExpenseRow({required this.item, required this.isLast});
+  const _RecurringExpenseRow({
+    super.key,
+    required this.item,
+    required this.isLast,
+  });
 
   final RecurringExpense item;
   final bool isLast;
@@ -111,7 +115,7 @@ class _RecurringExpenseRow extends ConsumerWidget {
                     CategoryBadge(category: item.category, compact: true),
                     _TinyChip(
                       icon: Icons.calendar_month_rounded,
-                      label: 'Next ${_formatDate(item.nextRunDate)}',
+                      label: 'Next ${formatDate(item.nextRunDate.toUtc())}',
                     ),
                   ],
                 ),
@@ -126,14 +130,23 @@ class _RecurringExpenseRow extends ConsumerWidget {
               final messenger = ScaffoldMessenger.of(context);
               try {
                 if (value == 'post') {
-                  await ref
+                  final posted = await ref
                       .read(recurringExpensesProvider.notifier)
                       .postNow(item.id);
+                  if (!posted) return;
                   messenger.showSnackBar(
                     const SnackBar(content: Text('Recurring expense posted.')),
                   );
                 }
-                if (value == 'delete') {
+                if (value == 'delete' && context.mounted) {
+                  final confirmed = await confirmAction(
+                    context,
+                    title: 'Remove recurring expense?',
+                    message:
+                        '"${item.description}" will be removed. Posted expenses stay in the ledger.',
+                    action: 'Remove',
+                  );
+                  if (!confirmed || !context.mounted) return;
                   await ref
                       .read(recurringExpensesProvider.notifier)
                       .delete(item.id);
@@ -296,7 +309,7 @@ class _RecurringExpenseSheetState
       await ref
           .read(recurringExpensesProvider.notifier)
           .create(
-            amount: double.parse(_amount.text),
+            amount: parseAmount(_amount.text)!,
             description: _description.text,
             category: _category,
             nextRunDate: _nextRunDate,
@@ -368,6 +381,7 @@ class _RecurringExpenseSheetState
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       onPressed: _saving ? null : () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -379,22 +393,11 @@ class _RecurringExpenseSheetState
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d*\.?\d{0,2}'),
-                    ),
-                  ],
                   decoration: const InputDecoration(
                     hintText: '2500',
                     prefixIcon: Icon(Icons.attach_money_rounded),
                   ),
-                  validator: (value) {
-                    final parsed = double.tryParse(value ?? '');
-                    if (parsed == null || parsed <= 0) {
-                      return 'Enter an amount greater than 0.';
-                    }
-                    return null;
-                  },
+                  validator: validateAmount,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -405,12 +408,7 @@ class _RecurringExpenseSheetState
                     hintText: 'Monthly rent',
                     prefixIcon: Icon(Icons.notes_rounded),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().length < 3) {
-                      return 'Description is too short.';
-                    }
-                    return null;
-                  },
+                  validator: validateDescription,
                 ),
                 const SizedBox(height: 16),
                 Wrap(
@@ -430,7 +428,7 @@ class _RecurringExpenseSheetState
                 OutlinedButton.icon(
                   onPressed: _saving ? null : _pickDate,
                   icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                  label: Text('Next run ${_formatDate(_nextRunDate)}'),
+                  label: Text('Next run ${formatDate(_nextRunDate)}'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(
@@ -464,8 +462,4 @@ class _RecurringExpenseSheetState
       ),
     );
   }
-}
-
-String _formatDate(DateTime date) {
-  return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

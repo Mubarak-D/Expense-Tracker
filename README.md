@@ -24,7 +24,7 @@ ETML/
 
 - User registration and login with JWT authentication
 - Secure token storage in the Flutter app
-- Expense creation and transaction listing
+- Expense creation, editing, deletion and transaction listing
 - ML category prediction from expense descriptions
 - Manual category correction
 - Correction metadata for future retraining
@@ -48,7 +48,7 @@ Node.js backend
    |
    | /predict
    v
-FastAPI ML service
+FastAPI ML service (called only by the backend)
    |
    v
 scikit-learn expense classifier
@@ -64,6 +64,7 @@ retraining.
 cd expense-tracker-backend
 npm install
 cp .env.example .env
+# set JWT_SECRET in .env: the server refuses to start with the placeholder
 npm run dev
 ```
 
@@ -88,7 +89,9 @@ POST /api/auth/register
 POST /api/auth/login
 GET  /api/expenses
 POST /api/expenses
+POST /api/expenses/predict
 PUT  /api/expenses/:id
+DELETE /api/expenses/:id
 GET  /api/expenses/stats
 GET  /api/expenses/feedback/export
 GET  /api/expenses/feedback/summary
@@ -105,7 +108,7 @@ DELETE /api/recurring-expenses/:id
 ```bash
 cd expense-ml-service
 python -m venv venv
-.\venv\Scripts\Activate.ps1
+source venv/bin/activate        # Windows: .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python train_model.py
 uvicorn app.main:app --reload
@@ -144,13 +147,17 @@ flutter build web
 
 ```bash
 cd expense-tracker-backend
-node --check src/server.js
+npm test    # set MONGO_URI_TEST to a throwaway database to include the integration test
 ```
 
 ```bash
 cd expense-ml-service
-python -m compileall app
+pip install -r requirements-dev.txt
+python train_model.py
+python -m pytest -q
 ```
+
+GitHub Actions runs all three on every push and pull request.
 
 ## Documentation
 
