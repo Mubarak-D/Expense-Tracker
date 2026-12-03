@@ -18,10 +18,13 @@ expense-ml-service/
 |-- app/
 |   |-- main.py
 |   |-- schemas.py
+|   |-- text.py
 |   `-- model_loader.py
 |-- data/
 |   |-- expenses.csv
-|   `-- holdout.csv
+|   |-- holdout.csv
+|   |-- dev.csv
+|   `-- final.csv
 |-- tests/
 |-- models/
 |   `-- .gitkeep
@@ -56,23 +59,28 @@ match) followed by `MultinomialNB(alpha=0.1)` with sigmoid calibration.
 ## Evaluation
 
 ```bash
-python evaluate.py
+python evaluate.py          # cross-validation, holdout and dev sets
+python evaluate.py --final  # also the final check; don't tune against it
 ```
 
-This runs 5-fold stratified cross-validation repeated 10 times, plus a check on
-48 hand-written descriptions in `data/holdout.csv` that are never trained on.
+| Set | Metric | Previous model | Current model |
+|---|---|---|---|
+| Cross-validation | accuracy | 0.706 | 0.720 |
+| Cross-validation | confident (0.60+) and wrong | 13.8% | 13.4% |
+| `dev.csv` (120 rows) | accuracy | 0.792 | 0.958 |
+| `dev.csv` | asks the user to confirm | 25% | 6% |
+| `final.csv` (80 rows) | accuracy | 0.863 | 0.988 |
+| `final.csv` | confident and wrong | 5.0% | 0% |
 
-| Metric | Old model | Current model |
-|---|---|---|
-| CV accuracy | 0.683 | 0.706 |
-| CV macro-F1 | 0.682 | 0.705 |
-| CV log loss | 1.501 | 0.929 |
-| CV predictions below 0.60 confidence | 100% | 27% |
-| CV accuracy at 0.60 confidence or above | (almost none) | 81% |
-| Hand-written set accuracy (48 rows) | 0.938 | 0.896 |
+The change is 159 more training rows (mostly Sri Lankan merchants and everyday
+wording) and apostrophe handling. The hand-written sets were written by the same
+author as the new rows and share many merchant names with them, so they show
+coverage of familiar wording, not accuracy on unseen merchants. Cross-validation
+is the better guide there: about 1 in 4 phrasings the model has never seen is
+still wrong. Its folds changed with the new rows, so compare it loosely.
 
-The dataset is small (about 500 synthetic rows), so treat all of these as rough.
-The hand-written set uses familiar wording and is too small to rank models.
+Gym memberships are labelled Health and streaming services Entertainment,
+matching the app's demo data.
 
 ## Retrain With User Corrections
 
