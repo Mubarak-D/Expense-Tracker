@@ -21,6 +21,8 @@ def _metrics(y, proba, classes):
         "logloss": log_loss(y, proba, labels=classes),
         "low_conf": 1 - sure.mean(),
         "acc_sure": accuracy_score(y[sure], pred[sure]) if sure.any() else float("nan"),
+        # Share of all rows saved without a prompt AND wrong: the costly mistake.
+        "sure_wrong": float((sure & (pred != y)).mean()),
     }
 
 
@@ -34,9 +36,12 @@ def cross_validate(model, data):
     return {key: float(np.nanmean([row[key] for row in rows])) for key in rows[0]}
 
 
-def holdout(model, data):
-    """Hand-written unseen descriptions. Sanity check only, never used to pick a model."""
-    unseen = pd.read_csv(BASE_DIR / "data" / "holdout.csv")
+def unseen_set(model, data, name):
+    """Hand-written descriptions that are never trained on.
+
+    holdout and dev guide changes. final is only a last check: don't tune against it.
+    """
+    unseen = pd.read_csv(BASE_DIR / "data" / f"{name}.csv")
     fitted = clone(model).fit(data["description"], data["category"])
     return _metrics(
         unseen["category"].to_numpy(),
@@ -52,5 +57,7 @@ def show(result):
 if __name__ == "__main__":
     data, model = load_training_data(), build_model()
     print("cv      ", show(cross_validate(model, data)))
-    print("holdout ", show(holdout(model, data)))
+    names = ["holdout", "dev"] + (["final"] if "--final" in sys.argv else [])
+    for name in names:
+        print(f"{name:8}", show(unseen_set(model, data, name)))
     sys.exit(0)

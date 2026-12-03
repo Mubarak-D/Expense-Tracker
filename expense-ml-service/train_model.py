@@ -11,6 +11,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 
+from app.text import normalise
+
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "data" / "expenses.csv"
@@ -46,7 +48,7 @@ def build_model() -> Pipeline:
     # Settings were picked with evaluate.py (repeated stratified cross-validation).
     return Pipeline(
         steps=[
-            ("tfidf", TfidfVectorizer()),
+            ("tfidf", TfidfVectorizer(preprocessor=normalise)),
             (
                 "classifier",
                 CalibratedClassifierCV(

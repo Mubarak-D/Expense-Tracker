@@ -59,3 +59,24 @@ def test_feedback_merge(tmp_path):
 
     path.write_text(json.dumps({"count": 0, "data": []}))
     assert len(load_training_data(str(path))) == len(base)
+
+
+@pytest.mark.parametrize(
+    ("description", "category"),
+    [
+        ("McDonald's drive thru", "Food"),
+        ("Keells super", "Food"),
+        ("PickMe ride", "Transport"),
+        ("CEB electricity", "Bills"),
+        ("Asiri hospital", "Health"),
+    ],
+)
+def test_everyday_descriptions(trained, description, category):
+    body = client.post("/predict", json={"description": description}).json()
+    assert body["category"] == category
+
+
+@pytest.mark.parametrize("description", ["!!!", "12345", "asdfgh qwerty", "\u0d9a\u0dd1\u0db8"])
+def test_unknown_text_asks_the_user(trained, description):
+    # Below the app's 0.60 threshold, so nothing is saved without a prompt.
+    assert client.post("/predict", json={"description": description}).json()["confidence"] < 0.60
